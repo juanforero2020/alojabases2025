@@ -137,7 +137,7 @@ export class TransaccionesNominasComponent implements OnInit {
         this.valorNominas = element.valor + this.valorNominas;
       }else if(element.subCuenta == "1.5.3 Anticipos nomina" || (element.subCuenta || "").toLowerCase().indexOf("anticipo") >= 0){
         this.valorAnticipos = element.valor + this.valorAnticipos;
-      }else if(element.subCuenta == "1.5.7 Descuentos" || element.subCuenta == "1.7.4 Nominas - Descuentos" || element.subCuenta == "1.3.3 Nominas_Seguridad Social" || element.subCuenta == "1.3.4 Nominas_Descuentos"){
+      }else if(element.subCuenta == "1.5.7 Descuentos" || element.subCuenta == "1.7.4 Nominas - Descuentos" || element.subCuenta == "1.3.3 Nominas_Seguridad Social" || element.subCuenta == "1.3.4 Nominas_Descuentos" || element.subCuenta == "1.3.4 Arriendos_Descuentos"){
         this.valorDescuentos = element.valor + this.valorDescuentos;
       }else if(element.subCuenta == "1.5.4 Pagos extras" || element.subCuenta == "1.7.4 Nominas_Extras" || element.subCuenta == "1.7.2 Arriendos" || element.subCuenta == "1.7.5 Servicios"){
         this.valorPagosExtras = element.valor + this.valorPagosExtras;

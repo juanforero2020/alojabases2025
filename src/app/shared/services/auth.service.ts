@@ -60,18 +60,32 @@ export class AuthService {
     }catch(e){}
   }
 
+  private cerrandoSesion = false;
+
   async logOut(porInactividad?: boolean) {
-    this.inactivityService.stopWatching();
-    await this.afAuth.auth.signOut();
-    localStorage.removeItem('user');
-    localStorage.removeItem('token');
-    localStorage.removeItem('rol');
-    this.loggedIn = false;
-    localStorage.setItem("logged", this.loggedIn.toString());
-    if (porInactividad) {
-      alert('Su sesión ha sido cerrada por inactividad. Por favor, inicie sesión nuevamente.');
+    // Puede llamarse a la vez desde el temporizador de inactividad y desde el interceptor (401).
+    if (this.cerrandoSesion) return;
+    this.cerrandoSesion = true;
+    try {
+      this.inactivityService.stopWatching();
+      // Primero limpiar la sesión local: no depender de que Firebase responda.
+      localStorage.removeItem('user');
+      localStorage.removeItem('token');
+      localStorage.removeItem('rol');
+      this.loggedIn = false;
+      localStorage.setItem("logged", this.loggedIn.toString());
+      try {
+        await this.afAuth.auth.signOut();
+      } catch (e) {
+        console.warn('No se pudo cerrar sesión en Firebase', e);
+      }
+      if (porInactividad) {
+        alert('Su sesión ha sido cerrada por inactividad. Por favor, inicie sesión nuevamente.');
+      }
+      this.router.navigate(['/login-form']);
+    } finally {
+      this.cerrandoSesion = false;
     }
-    this.router.navigate(['/login-form']);
   }
 
   get isLoggedIn() {

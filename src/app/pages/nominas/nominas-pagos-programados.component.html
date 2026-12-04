@@ -389,6 +389,15 @@
         >
           Anular
         </button>
+        <button
+          class="btn btn-sm btn-outline-danger mb-1 d-block"
+          *ngIf="puedeEliminarPagoEjecutado(d.data)"
+          [disabled]="eliminandoPagoId === d.data._id"
+          title="Eliminar el pago: borra sus transacciones financieras y el evento"
+          (click)="eliminarPagoEjecutado(d.data)"
+        >
+          <i class="fa fa-trash"></i> Eliminar
+        </button>
         <span
           class="small d-block"
           [class.text-muted]="d.data.mensajePago === 'Fuera de fecha'"

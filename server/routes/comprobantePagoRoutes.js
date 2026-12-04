@@ -6,6 +6,7 @@ router.post('/newComprobantePago', async (req, res) => {
     const newReciboCaja = new ComprobantePago({ 
         idDocumento:req.body.idDocumento,
         fecha:req.body.fecha,
+        fechaContable:req.body.fechaContable,
         documento:req.body.documento,
         centroCosto:req.body.centroCosto,
         usuario:req.body.usuario,

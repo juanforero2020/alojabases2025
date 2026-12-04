@@ -11,6 +11,13 @@ const PagoParcialSchema = new Schema(
     },
     ejecutadoPor: { type: String, required: false },
     notas: { type: String, required: false },
+    // Comprobante de pago generado para este pago (módulo Comprobante de pago).
+    comprobantePagoId: {
+      type: Schema.Types.ObjectId,
+      ref: "ComprobantePago",
+      required: false,
+    },
+    comprobantePagoNumero: { type: String, required: false },
   },
   { _id: true }
 );

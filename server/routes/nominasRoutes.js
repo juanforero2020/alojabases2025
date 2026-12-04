@@ -801,6 +801,25 @@ router.post("/reglas-pago/amortizacion-previa", async (req, res) => {
   }
 });
 
+/**
+ * Fecha contable de la regla: día calendario (Ecuador). Si no viene, al crear se usa
+ * la fecha de elaboración (hoy) y no se marca como manual.
+ */
+function aplicarFechaContableRegla(body, esNueva) {
+  const { diaContable } = require("../utils/fechaContableNomina");
+  const fecha = diaContable(body.fechaContable);
+  if (fecha) {
+    body.fechaContable = fecha;
+    body.fechaContableManual = body.fechaContableManual === true;
+  } else if (esNueva) {
+    body.fechaContable = diaContable(new Date());
+    body.fechaContableManual = false;
+  } else {
+    delete body.fechaContable;
+    delete body.fechaContableManual;
+  }
+}
+
 async function prepararBodyReglaPago(body, validar = false) {
   const doc = { ...body };
   if (doc.tipoRegla === "C") {
@@ -853,6 +872,7 @@ router.post("/reglas-pago", async (req, res) => {
       ...req.body,
       estadoRegla: "Borrador",
     });
+    aplicarFechaContableRegla(body, true);
     const regla = new ReglaPagoNomina(body);
     await asignarCodigoPrestamoSiFalta(regla);
     await regla.save();
@@ -877,6 +897,7 @@ router.put("/reglas-pago/:id", async (req, res) => {
     }
     const body = await prepararBodyReglaPago({ ...req.body });
     delete body.codigoPrestamo;
+    aplicarFechaContableRegla(body, false);
     const actualizado = await ReglaPagoNomina.findByIdAndUpdate(
       req.params.id,
       { $set: body },
@@ -1279,7 +1300,7 @@ router.get("/eventos-programados", async (req, res) => {
   const eventos = await EventoPagoProgramado.find(filtro)
     .populate(
       "reglaPagoId",
-      "transaccionNomina centroCosto estadoRegla frecuencia montoVariable tipoRegla"
+      "transaccionNomina centroCosto estadoRegla frecuencia montoVariable tipoRegla fechaContable fechaContableManual fechaDesembolso"
     )
     .sort({ fechaProgramada: 1 });
   res.send(eventos);
@@ -1430,6 +1451,7 @@ router.put("/eventos-programados/:id/ejecutar", async (req, res) => {
         sucursal: req.body.sucursal,
         notas: req.body.notas,
         monto: req.body.monto,
+        fechaContable: req.body.fechaContable,
         rol: req.body.rol,
         esAdministrador: req.body.esAdministrador,
         esUsuario: req.body.esUsuario,
@@ -1439,6 +1461,19 @@ router.put("/eventos-programados/:id/ejecutar", async (req, res) => {
       status: "Pago ejecutado y registrado en finanzas",
       data: resultado,
     });
+  } catch (err) {
+    res.status(400).json({ mensaje: err.message });
+  }
+});
+
+// Elimina un pago ya ejecutado: sus transacciones financieras y el evento.
+router.put("/eventos-programados/:id/eliminar-pago", async (req, res) => {
+  try {
+    const resultado = await tipoBNominaService.eliminarPagoEjecutado(req.params.id, {
+      usuario: req.body.usuario,
+      esAdministrador: req.body.esAdministrador === true,
+    });
+    res.json({ status: "Pago eliminado", data: resultado });
   } catch (err) {
     res.status(400).json({ mensaje: err.message });
   }

@@ -220,6 +220,11 @@ const ReglaPagoNominaSchema = new Schema(
     nSolicitudFactura: { type: Number, required: false },
     valorAdeudadoFactura: { type: Number, required: false },
     fechaAutorizacion: { type: Date, required: false },
+    // Fecha contable de las transacciones financieras de esta regla. Por defecto es la
+    // fecha de elaboración; solo se aplica a los pagos si se cambió a mano
+    // (fechaContableManual). Si no, cada pago usa su propia fecha.
+    fechaContable: { type: Date, required: false },
+    fechaContableManual: { type: Boolean, default: false },
     proyeccion: {
       etiquetaFila: { type: String, default: "Nómina" },
       meses: { type: [MesProyeccionSchema], default: [] },

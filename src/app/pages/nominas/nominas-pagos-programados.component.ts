@@ -65,6 +65,7 @@ export class NominasPagosProgramadosComponent implements OnInit {
   cargandoBeneficiariosExternos = false;
   cargandoEventos = true;
   generandoComprobanteId: string | null = null;
+  eliminandoPagoId: string | null = null;
   omitiendoPrestamoId: string | null = null;
   imagenLogotipo = "";
   parametrizaciones: parametrizacionsuc[] = [];
@@ -580,14 +581,16 @@ export class NominasPagosProgramadosComponent implements OnInit {
           Tipo ${this.etiquetaTipo(ev)} · ${ev.transaccionNomina}<br/>
           Cuota ${ev.numeroCuota}/${ev.totalCuotas}<br/>
           Fecha de pago: ${ventana}<br/>
-          <span class="text-muted">El monto se calculará al confirmar (p. ej. pago dominical).</span>`,
+          <span class="text-muted">El monto se calculará al confirmar (p. ej. pago dominical).</span>
+          ${this.htmlCampoFechaContable(ev)}`,
         icon: "question",
         showCancelButton: true,
         confirmButtonText: "Registrar pago",
         cancelButtonText: "Cancelar",
+        preConfirm: () => this.leerFechaContableDialogo(),
       }).then((result) => {
         if (!result.value || !ev._id) return;
-        this.registrarPago(ev._id);
+        this.registrarPago(ev._id, undefined, result.value as string);
       });
       return;
     }
@@ -609,14 +612,16 @@ export class NominasPagosProgramadosComponent implements OnInit {
           netoCero
             ? `<br/><span class="text-info">El neto es $0: igual se registra el proceso (descuentos y cierre del pago).</span>`
             : ""
-        }`,
+        }
+        ${this.htmlCampoFechaContable(ev)}`,
       icon: "question",
       showCancelButton: true,
       confirmButtonText: "Registrar pago",
       cancelButtonText: "Cancelar",
+      preConfirm: () => this.leerFechaContableDialogo(),
     }).then((result) => {
       if (!result.value || !ev._id) return;
-      this.registrarPago(ev._id, saldo);
+      this.registrarPago(ev._id, saldo, result.value as string);
     });
   }
 
@@ -679,11 +684,56 @@ export class NominasPagosProgramadosComponent implements OnInit {
     });
   }
 
-  private registrarPago(eventoId: string, monto?: number) {
+  /**
+   * Fecha contable propuesta para el pago (yyyy-mm-dd): la de la regla si se cambió
+   * a mano; si no, la de siempre (desembolso: su fecha; dominical: el domingo; resto: hoy).
+   */
+  fechaContablePropuesta(ev: EventoPagoProgramado): string {
+    const regla = ev.reglaPagoId && typeof ev.reglaPagoId === "object" ? ev.reglaPagoId : null;
+    let fecha: Date | string | undefined;
+    if (regla?.fechaContableManual && regla.fechaContable) {
+      fecha = regla.fechaContable;
+    } else if (ev.tipoRegla === "D") {
+      fecha = regla?.fechaDesembolso || ev.fechaProgramada;
+    } else if (this.esPagoDominical(ev)) {
+      fecha = ev.fechaProgramada;
+    }
+    const d = fecha ? new Date(fecha) : new Date();
+    const base = isNaN(d.getTime()) ? new Date() : d;
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${base.getFullYear()}-${p(base.getMonth() + 1)}-${p(base.getDate())}`;
+  }
+
+  private htmlCampoFechaContable(ev: EventoPagoProgramado): string {
+    const regla = ev.reglaPagoId && typeof ev.reglaPagoId === "object" ? ev.reglaPagoId : null;
+    const origen = regla?.fechaContableManual
+      ? "definida en la regla"
+      : "por defecto, la fecha del pago";
+    return `<div class="mt-3 text-left">
+        <label for="swal-fecha-contable" class="mb-1"><strong>Fecha contable</strong>
+          <small class="text-muted">(${origen})</small></label>
+        <input type="date" id="swal-fecha-contable" class="form-control"
+          value="${this.fechaContablePropuesta(ev)}">
+        <small class="text-muted">Se registra en las transacciones financieras y en el comprobante de pago.</small>
+      </div>`;
+  }
+
+  private leerFechaContableDialogo(): string | false {
+    const input = document.getElementById("swal-fecha-contable") as HTMLInputElement | null;
+    const valor = (input?.value || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+      Swal.showValidationMessage("Indique la fecha contable");
+      return false;
+    }
+    return valor;
+  }
+
+  private registrarPago(eventoId: string, monto?: number, fechaContable?: string) {
     this._nominasService
       .ejecutarEventoProgramado(eventoId, {
         usuario: this.usuarioNombre,
         monto,
+        fechaContable,
         rol: this.esUsuario ? "Usuario" : this.esAdministrador ? "Administrador" : "",
         esAdministrador: this.esAdministrador,
         esUsuario: this.esUsuario,
@@ -714,13 +764,20 @@ export class NominasPagosProgramadosComponent implements OnInit {
                 2
               )} (${subcuentasDesc.join(", ") || "Ingresos"}).`
             : "";
+          const comprobante = res?.data?.comprobantePago;
+          const detalleComprobante = comprobante?.numero
+            ? ` Comprobante de pago ${comprobante.numero} generado.`
+            : comprobante?.error
+            ? ` Atención: no se pudo generar el comprobante de pago (${comprobante.error}).`
+            : "";
 
           Swal.fire(
             parcial ? "Pago parcial registrado" : "Pago completo registrado",
-            parcial
-              ? `Saldo pendiente: $${res.data.saldoPendiente}`
-              : `Pago registrado en finanzas.${detalleEgreso}${detalleDesc}`,
-            "success"
+            (parcial
+              ? `Saldo pendiente: $${res.data.saldoPendiente}.`
+              : `Pago registrado en finanzas.${detalleEgreso}${detalleDesc}`) +
+              detalleComprobante,
+            comprobante?.error ? "warning" : "success"
           ).then(() => {
             if (!parcial && puedeExtender && reglaPagoId) {
               this.confirmarExtensionPagos(reglaPagoId, cuotasExtension);
@@ -855,6 +912,77 @@ export class NominasPagosProgramadosComponent implements OnInit {
         (err) =>
           mostrarErrorNominaApi("Error", err, "No se pudo anular el pago")
       );
+    });
+  }
+
+  /** Eliminar un pago ya ejecutado (solo administrador; no dominicales). */
+  puedeEliminarPagoEjecutado(ev: EventoPagoProgramado): boolean {
+    if (!this.esAdministrador || ev.estado !== "Ejecutado") return false;
+    return !this.esPagoDominical(ev);
+  }
+
+  eliminarPagoEjecutado(ev: EventoPagoProgramado) {
+    const comprobantes = (ev.pagosParciales || [])
+      .map((p) => p.comprobantePagoNumero)
+      .filter(Boolean);
+    const pagado = Number(ev.montoPagado || ev.monto) || 0;
+    const esDesembolso = ev.tipoRegla === "D";
+    const textoComprobante = comprobantes.length
+      ? `El comprobante <b>${comprobantes.join(", ")}</b> quedará anulado.`
+      : "";
+    const detalle = esDesembolso
+      ? `Se eliminará la <b>transacción financiera del desembolso</b>. ${textoComprobante}
+        El desembolso volverá a <b>Pendiente</b> para poder pagarse de nuevo;
+        el préstamo/anticipo <b>${ev.codigoPrestamo || ""}</b> no cambia (monto, saldo y cuotas).
+        Solo se permite si los valores cuadran y el préstamo no tiene abonos ni descuentos.`
+      : `Se eliminarán sus <b>transacciones financieras</b> y el <b>evento de pago</b> por completo.
+        ${textoComprobante}
+        Si tuvo descuentos de préstamos, el saldo se devolverá al préstamo.`;
+    Swal.fire({
+      title: esDesembolso ? "Eliminar pago del desembolso" : "Eliminar pago ejecutado",
+      html: `¿Eliminar el pago de <strong>${ev.nombreBeneficiario}</strong>?<br/>
+        Tipo ${this.etiquetaTipo(ev)} · ${ev.transaccionNomina}<br/>
+        Cuota ${ev.numeroCuota}/${ev.totalCuotas} · Pagado: $${pagado.toFixed(2)}<br/><br/>
+        <span class="text-danger">${detalle} Esta acción no se puede deshacer.</span>`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Eliminar",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#dc3545",
+      focusCancel: true,
+    }).then((result) => {
+      if (!result.value || !ev._id) return;
+      this.eliminandoPagoId = ev._id;
+      this._nominasService
+        .eliminarPagoEjecutado(ev._id, {
+          usuario: this.usuarioNombre,
+          esAdministrador: this.esAdministrador,
+        })
+        .subscribe(
+          (res) => {
+            this.eliminandoPagoId = null;
+            const d = res?.data || {};
+            const nTx = (d.transaccionesEliminadas || []).length;
+            const anulados = (d.comprobantesAnulados || []).join(", ");
+            const prestamos = (d.prestamosRevertidos || [])
+              .map((p) => `${p.codigo}: +$${Number(p.monto).toFixed(2)} (saldo $${Number(p.saldo).toFixed(2)})`)
+              .join("<br/>");
+            Swal.fire({
+              title: "Pago eliminado",
+              html: `Se eliminaron ${nTx} transacción(es) financiera(s)${
+                d.eventoReabierto ? "; el desembolso quedó Pendiente para pagarse de nuevo" : " y el evento de pago"
+              }.
+                ${anulados ? `<br/>Comprobante anulado: ${anulados}.` : ""}
+                ${prestamos ? `<br/><br/>Saldo devuelto a préstamos:<br/>${prestamos}` : ""}`,
+              icon: "success",
+            });
+            this.cargarEventosProgramados();
+          },
+          (err) => {
+            this.eliminandoPagoId = null;
+            mostrarErrorNominaApi("Error", err, "No se pudo eliminar el pago");
+          }
+        );
     });
   }
 
@@ -1167,7 +1295,13 @@ export class NominasPagosProgramadosComponent implements OnInit {
       );
     }
 
-    const refDoc = (ev._id || "").slice(-8).toUpperCase();
+    // Si el pago generó comprobante(s) de pago, se muestra su número (CP...).
+    const numerosComprobante = (ev.pagosParciales || [])
+      .map((p) => p.comprobantePagoNumero)
+      .filter(Boolean);
+    const refDoc = numerosComprobante.length
+      ? numerosComprobante.join(", ")
+      : (ev._id || "").slice(-8).toUpperCase();
     const fechaEmision = new Date().toLocaleString("es-EC");
     const encabezadoLogo = this.imagenLogotipo
       ? [

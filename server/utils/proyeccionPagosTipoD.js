@@ -712,7 +712,7 @@ function asignarDescuentosDEnEventos(ctx) {
         centroCosto: (reglaD.centroCosto || "").trim() || undefined,
         notas: notaD || undefined,
         subCuenta: esAnticipo
-          ? subCuentaDescuentoNomina(TRANSACCION_ANTICIPO)
+          ? subCuentaDescuentoNomina(TRANSACCION_ANTICIPO, undefined, evento.transaccionNomina)
           : subCuentaAbonoPrestamoNomina(),
       });
       if (notaD && !info.notasD.includes(notaD)) info.notasD.push(notaD);

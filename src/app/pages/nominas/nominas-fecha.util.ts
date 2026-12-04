@@ -244,6 +244,9 @@ export function normalizarReglaPagoNomina(
     fechaAutorizacion: regla.fechaAutorizacion
       ? (fechaCalendarioLocal(regla.fechaAutorizacion) as Date)
       : regla.fechaAutorizacion,
+    fechaContable: regla.fechaContable
+      ? (fechaCalendarioLocal(regla.fechaContable) as Date)
+      : regla.fechaContable,
     tablaAmortizacion: regla.tablaAmortizacion
       ? normalizarTablaAmortizacion(regla.tablaAmortizacion)
       : regla.tablaAmortizacion,

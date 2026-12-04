@@ -1,4 +1,5 @@
 const Factura = require("../models/factura");
+const { resolverFechaContable } = require("../utils/fechaContableNomina");
 const NotasVenta = require("../models/notasVenta");
 const Devoluciones = require("../models/devoluciones");
 const TablaMaestraSalarial = require("../models/tablaMaestraSalarial");
@@ -804,6 +805,17 @@ async function liquidarDominical(fecha, opciones = {}) {
       continue;
     }
     const montoBruto = item.montoBruto;
+    // Fecha contable: la elegida al pagar, la de la regla si se cambió a mano, o el domingo.
+    const reglaContable = item.reglaId
+      ? await ReglaPagoNomina.findById(item.reglaId)
+          .select("fechaContable fechaContableManual")
+          .lean()
+      : null;
+    const fechaContableItem = resolverFechaContable({
+      fechaElegida: opciones.fechaContable,
+      regla: reglaContable,
+      porDefecto: fechaDom,
+    });
     let ajustesAplicados = 0;
     if (opciones.aplicarAjustes !== false) {
       ajustesAplicados = await aplicarAjustesPendientes(
@@ -845,7 +857,7 @@ async function liquidarDominical(fecha, opciones = {}) {
       if (montoNeto > 0) {
         txPago = await crearTransaccionFinanciera({
           fecha: new Date(),
-          fechaContable: fechaDom,
+          fechaContable: fechaContableItem,
           sucursal: opciones.sucursal || "matriz",
           cliente: item.nombre,
           beneficiario: item.nombre,
@@ -878,7 +890,7 @@ async function liquidarDominical(fecha, opciones = {}) {
       for (const linea of descPrestamo.lineas || []) {
         const txPrestamo = await crearTransaccionFinanciera({
           fecha: new Date(),
-          fechaContable: fechaDom,
+          fechaContable: fechaContableItem,
           sucursal: opciones.sucursal || "matriz",
           cliente: item.nombre,
           beneficiario: item.nombre,

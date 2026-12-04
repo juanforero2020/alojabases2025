@@ -285,6 +285,8 @@ export class NominasService {
       sucursal?: string;
       notas?: string;
       monto?: number;
+      /** Fecha contable elegida al pagar (yyyy-mm-dd). */
+      fechaContable?: string;
       rol?: string;
       esAdministrador?: boolean;
       esUsuario?: boolean;
@@ -305,6 +307,11 @@ export class NominasService {
       `${this.URL}/eventos-programados/${id}/autorizar-pago-adicional`,
       payload
     );
+  }
+
+  /** Elimina un pago ejecutado: sus transacciones financieras y el evento. */
+  eliminarPagoEjecutado(id: string, payload: { usuario: string; esAdministrador: boolean }) {
+    return this.http.put<any>(`${this.URL}/eventos-programados/${id}/eliminar-pago`, payload);
   }
 
   anularEventoProgramado(id: string, notas?: string) {

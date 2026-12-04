@@ -212,6 +212,24 @@
         </small>
       </div>
 
+      <div class="col-md-4 mb-3">
+        <label class="form-label">Fecha contable</label>
+        <dx-date-box
+          [(value)]="formulario.fechaContable"
+          type="date"
+          displayFormat="dd/MM/yyyy"
+          [disabled]="formulario.estadoRegla === 'Autorizada'"
+          (onValueChanged)="onFechaContableChanged($event)"
+        ></dx-date-box>
+        <small class="text-muted d-block" *ngIf="!formulario.fechaContableManual">
+          Por defecto es la fecha de elaboración: cada pago usa su propia fecha.
+          Si la cambia, se usará en las transacciones financieras y el comprobante de pago de esta regla.
+        </small>
+        <small class="text-info d-block" *ngIf="formulario.fechaContableManual">
+          Fecha contable fija para los pagos de esta regla (se puede cambiar al pagar).
+        </small>
+      </div>
+
       <ng-container *ngIf="esExternoTipoB">
         <div class="col-md-12 mb-3">
           <dx-check-box
@@ -740,7 +758,8 @@
           <label class="form-label">Pagos disponibles para aplicar el descuento</label>
           <p class="small text-muted mb-2">
             Si no elige factura, marque el pago programado de este proveedor desde el que se restará el descuento.
-            Al ejecutarlo (Pagar) se registra en <strong>1.3.4 Nominas_Descuentos</strong>.
+            Al ejecutarlo (Pagar) se registra en <strong>1.3.4 Nominas_Descuentos</strong>
+            (<strong>1.3.4 Arriendos_Descuentos</strong> si el pago es un arriendo).
           </p>
           <div
             class="alert alert-warning py-2 small mb-2"
@@ -1144,7 +1163,7 @@
             <strong>{{ fuentesPrestamoSeleccionadas[0].transaccionNomina }}</strong>
             del
             <strong>{{ formatoFechaCorta(fuentesPrestamoSeleccionadas[0].fechaEvento) }}</strong>
-            (descuento en <strong>1.3.4 Nominas_Descuentos</strong>).
+            (descuento en <strong>{{ subCuentaDescuentoParaPago(fuentesPrestamoSeleccionadas[0].transaccionNomina) }}</strong>).
           </div>
           <div
             class="alert alert-danger py-2 small mt-2 mb-0"

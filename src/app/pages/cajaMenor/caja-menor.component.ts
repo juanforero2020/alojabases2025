@@ -361,7 +361,7 @@ export class CajaMenorComponent implements OnInit {
     switch (this.estadoValidacionVentas) {
       case 'OK': return '';
       case 'VERIFICANDO': return 'Validando las ventas del día, espere un momento...';
-      case 'PENDIENTES': return `No se puede cerrar la caja: ${this.ventasPendientesTransaccion.length} factura(s)/nota(s) de venta sin recibo de caja, sin transacción financiera o con la transacción no contabilizada. Clic para ver el detalle.`;
+      case 'PENDIENTES': return `No se puede cerrar la caja: ${this.ventasPendientesTransaccion.length} factura(s)/nota(s) de venta sin recibo de caja o sin transacción financiera. Clic para ver el detalle.`;
       default: return 'No se pudo validar las ventas del día. Clic para reintentar antes de cerrar la caja.';
     }
   }
@@ -387,8 +387,8 @@ export class CajaMenorComponent implements OnInit {
   get tooltipValidacionVentas(): string {
     switch (this.estadoValidacionVentas) {
       case 'VERIFICANDO': return 'Validando facturas y notas de venta del día...';
-      case 'OK': return `Ventas del día validadas (${this.ventasRevisadas}): todas tienen su transacción financiera contabilizada`;
-      case 'PENDIENTES': return `${this.ventasPendientesTransaccion.length} venta(s) del día con novedades (sin recibo, sin transacción o no contabilizada). Clic para ver el detalle`;
+      case 'OK': return `Ventas del día validadas (${this.ventasRevisadas}): todas tienen su recibo de caja y transacción financiera`;
+      case 'PENDIENTES': return `${this.ventasPendientesTransaccion.length} venta(s) del día sin recibo de caja o sin transacción financiera. Clic para ver el detalle`;
       default: return 'No se pudo validar las ventas del día. Clic para reintentar';
     }
   }

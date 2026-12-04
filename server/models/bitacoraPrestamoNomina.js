@@ -10,7 +10,13 @@ const BitacoraPrestamoNominaSchema = new Schema(
     },
     tipoMovimiento: {
       type: String,
-      enum: ["Descuento nomina", "Cobro cuota", "Abono extraordinario", "Aplicado a factura"],
+      enum: [
+        "Descuento nomina",
+        "Cobro cuota",
+        "Abono extraordinario",
+        "Aplicado a factura",
+        "Reverso descuento nomina",
+      ],
       required: true,
     },
     fecha: { type: Date, default: Date.now },

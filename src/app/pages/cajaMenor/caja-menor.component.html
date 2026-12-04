@@ -39,7 +39,7 @@
             </h5>
             <div class="alerta-ventas-pendientes" *ngIf="estadoValidacionVentas === 'PENDIENTES'" (click)="verValidacionVentas()">
                 <i class="fa fa-exclamation-triangle"></i>
-                {{ventasPendientesTransaccion.length}} factura(s) / nota(s) de venta de este día con novedades (sin recibo, sin transacción financiera o no contabilizada).
+                {{ventasPendientesTransaccion.length}} factura(s) / nota(s) de venta de este día sin recibo de caja o sin transacción financiera.
                 <u>Ver detalle</u>
             </div>
             <div class="card-body">
@@ -328,11 +328,11 @@
         <div class="resumen-validacion" [class.texto-ok]="!ventasPendientesTransaccion.length">
             <span *ngIf="ventasPendientesTransaccion.length">
                 Se revisaron {{ventasRevisadas}} factura(s)/nota(s) de venta de {{cajaMenor.sucursal}} del
-                {{cajaMenor.fecha | date:'dd/MM/yyyy'}}: <b>{{ventasPendientesTransaccion.length}}</b> con novedades (sin recibo, sin transacción financiera o con la transacción no contabilizada).
+                {{cajaMenor.fecha | date:'dd/MM/yyyy'}}: <b>{{ventasPendientesTransaccion.length}}</b> sin recibo de caja o sin transacción financiera.
                 Las que no tienen recibo o transacción se generan desde <b>Registros de ventas</b> (columna Recibo Caja).
             </span>
             <span *ngIf="!ventasPendientesTransaccion.length">
-                Todas las ventas del día ({{ventasRevisadas}}) tienen su transacción financiera contabilizada.
+                Todas las ventas del día ({{ventasRevisadas}}) tienen su recibo de caja y transacción financiera.
             </span>
         </div>
         <div class="grid-validacion" *ngIf="ventasPendientesTransaccion.length">

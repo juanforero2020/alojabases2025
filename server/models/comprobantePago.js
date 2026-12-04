@@ -4,6 +4,7 @@ const { Schema } = mongoose;
 const ComprobantePagoSchema = new Schema({
     idDocumento: { type: Number, required: false},
     fecha: { type: Date, required: false},
+    fechaContable: { type: Date, required: false},
     documento: { type: String, required: false},
     centroCosto: { type: String, required: false},
     usuario: { type: String, required: false},

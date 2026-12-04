@@ -794,6 +794,8 @@ export class NominasEventosPagosComponent implements OnInit {
 
   nuevaRegla(): ReglaPagoNomina {
     return {
+      fechaContable: new Date(),
+      fechaContableManual: false,
       tipoRegla: "A",
       tipoBeneficiario: "Interno",
       cedulaBeneficiario: "",
@@ -814,6 +816,8 @@ export class NominasEventosPagosComponent implements OnInit {
 
   nuevaReglaTipoC(): ReglaPagoNomina {
     return {
+      fechaContable: new Date(),
+      fechaContableManual: false,
       tipoRegla: "C",
       tipoBeneficiario: "Interno",
       cedulaBeneficiario: "",
@@ -844,6 +848,8 @@ export class NominasEventosPagosComponent implements OnInit {
   nuevaReglaTipoB(): ReglaPagoNomina {
     const hoy = new Date();
     return {
+      fechaContable: new Date(),
+      fechaContableManual: false,
       tipoRegla: "B",
       tipoBeneficiario: "Externo",
       cedulaBeneficiario: "",
@@ -876,6 +882,8 @@ export class NominasEventosPagosComponent implements OnInit {
 
   nuevaReglaTipoD(): ReglaPagoNomina {
     return {
+      fechaContable: new Date(),
+      fechaContableManual: false,
       tipoRegla: "D",
       tipoBeneficiario: "Interno",
       cedulaBeneficiario: "",
@@ -925,6 +933,8 @@ export class NominasEventosPagosComponent implements OnInit {
   }
 
   onTipoReglaChanged() {
+    const fechaContable = this.formulario.fechaContable;
+    const fechaContableManual = this.formulario.fechaContableManual;
     const cedula = this.formulario.cedulaBeneficiario;
     const nombre = this.formulario.nombreBeneficiario;
     this.conceptoDescuentoOtro = "";
@@ -940,6 +950,8 @@ export class NominasEventosPagosComponent implements OnInit {
     }
     this.formulario.cedulaBeneficiario = cedula;
     this.formulario.nombreBeneficiario = nombre;
+    this.formulario.fechaContable = fechaContable || new Date();
+    this.formulario.fechaContableManual = !!fechaContableManual;
     this.beneficiario = null;
     this.reglasPagoAsociables = [];
     this.fuentesPrestamo = [];
@@ -2862,6 +2874,20 @@ export class NominasEventosPagosComponent implements OnInit {
     this.aplicarMontoDesdeTms();
   }
 
+  /** El usuario cambió la fecha contable: desde ahora se aplica a los pagos de la regla. */
+  onFechaContableChanged(e: { value?: Date; event?: Event }) {
+    if (!e?.event) return;
+    this.formulario.fechaContableManual = !!e.value;
+    if (!e.value) this.formulario.fechaContable = new Date();
+  }
+
+  /** Subcuenta del descuento según el pago donde se aplica (igual que el backend). */
+  subCuentaDescuentoParaPago(transaccionPago?: string): string {
+    return (transaccionPago || "").toLowerCase().includes("arriendo")
+      ? "1.3.4 Arriendos_Descuentos"
+      : "1.3.4 Nominas_Descuentos";
+  }
+
   limpiarFormulario() {
     this.formulario = this.nuevaRegla();
     this.conceptoDescuentoOtro = "";
@@ -3577,7 +3603,9 @@ export class NominasEventosPagosComponent implements OnInit {
                     this.fuentesPrestamoSeleccionadas[0].fechaEvento
                   )
                 : ""
-            }. Al ejecutarlo se registra en 1.3.4 Nominas_Descuentos.`
+            }. Al ejecutarlo se registra en ${this.subCuentaDescuentoParaPago(
+              this.fuentesPrestamoSeleccionadas[0]?.transaccionNomina
+            )}.`
         : this.esDescuentosGenerales
         ? `Se aplicará descuento (${this.conceptoDescuentoTexto || ""}, ${this.formulario.modalidadDescuento || ""}) en ${this.formulario.semanaAplicacion === "Esta semana" ? "la semana actual" : "la semana indicada"} sobre la regla de pago asociada. Monto total: $${(this.formulario.montoTotalDeuda || 0).toFixed(2)}.`
         : `Se aplicará descuento de seguridad social ($${this.cuotaDescuentoSegSocial.toFixed(2)}/semana en las 4 primeras semanas de cada mes) sobre la regla de pago asociada. Ejemplo: $${this.montoBrutoReglaAsociada.toFixed(2)} − $${this.cuotaDescuentoSegSocial.toFixed(2)} = $${this.ejemploNetoSemanal.toFixed(2)} neto a liquidar.`

@@ -338,6 +338,9 @@ export interface ReglaPagoNomina {
   nSolicitudFactura?: number;
   valorAdeudadoFactura?: number;
   fechaAutorizacion?: Date | string;
+  /** Fecha contable (por defecto la de elaboración); se aplica a los pagos solo si es manual. */
+  fechaContable?: Date | string;
+  fechaContableManual?: boolean;
   proyeccion?: ProyeccionPagoNomina;
   mesesProyeccion?: number;
   codigoPrestamo?: string;
@@ -407,6 +410,9 @@ export interface EventoPagoProgramado {
         frecuencia?: string;
         montoVariable?: boolean;
         tipoRegla?: string;
+        fechaContable?: Date | string;
+        fechaContableManual?: boolean;
+        fechaDesembolso?: Date | string;
       };
   tipoRegla?: string;
   numeroCuota: number;
@@ -500,6 +506,9 @@ export interface PagoParcialNomina {
   transaccionFinancieraId?: string;
   ejecutadoPor?: string;
   notas?: string;
+  /** Comprobante de pago generado al pagar (módulo Comprobante de pago). */
+  comprobantePagoId?: string;
+  comprobantePagoNumero?: string;
 }
 
 export interface ReporteEstadoEmpleado {

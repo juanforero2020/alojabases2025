@@ -31,6 +31,7 @@ const {
   SUBCUENTAS_NOMINA,
   subCuentaPagoNomina,
   subCuentaDescuentoNomina,
+  subCuentaDescuentosSegunPago,
   esSubCuentaPrestamoNomina,
   esAnticipoNomina,
   esSubCuentaAnticipoNomina,
@@ -39,6 +40,24 @@ const {
   aplicarPagoFacturaProveedor,
   validarFacturaParaPago,
 } = require("../utils/facturaProveedorNomina");
+
+const { crearComprobantePagoNomina } = require("../utils/comprobantePagoNomina");
+const ComprobantePago = require("../models/comprobantePago");
+const { resolverFechaContable } = require("../utils/fechaContableNomina");
+const CajaMenor = require("../models/cajaMenor");
+
+/**
+ * El pago ya quedó registrado en finanzas: si el comprobante falla no se revierte
+ * el pago, solo se informa (el resultado trae comprobantePago = { error }).
+ */
+async function crearComprobantePagoSeguro(datos) {
+  try {
+    return await crearComprobantePagoNomina(datos);
+  } catch (err) {
+    console.error("No se pudo crear el comprobante de pago de nómina:", err);
+    return { error: err.message || "No se pudo crear el comprobante de pago" };
+  }
+}
 
 const SUB_CUENTA_PAGO = SUBCUENTAS_NOMINA.COMPLEMENTARIOS;
 const SUB_CUENTA_DESCUENTO = SUBCUENTAS_NOMINA.DESCUENTOS;
@@ -62,6 +81,7 @@ async function ejecutarEventoDominicalProgramado(evento, regla, opciones = {}) {
       cedula: evento.cedulaBeneficiario,
       usuario: opciones.usuario,
       sucursal: opciones.sucursal,
+      fechaContable: opciones.fechaContable,
       aplicarAjustes: true,
     }
   );
@@ -90,7 +110,18 @@ async function ejecutarEventoDominicalProgramado(evento, regla, opciones = {}) {
   evento.transaccionFinancieraId = item.transaccion?._id;
   evento.ejecutadoPor = opciones.usuario || "";
   evento.fechaEjecucion = new Date();
+  let comprobantePago = null;
   if (item.transaccion?._id) {
+    const txDominical = await TransaccionFinanciera.findById(item.transaccion._id);
+    comprobantePago = await crearComprobantePagoSeguro({
+      evento,
+      regla,
+      transaccion: txDominical,
+      transaccionesDescuento: [],
+      montoPagado: montoNeto,
+      concepto: "Pago dominical",
+      opciones: { usuario: opciones.usuario, sucursal: opciones.sucursal },
+    });
     evento.pagosParciales = evento.pagosParciales || [];
     evento.pagosParciales.push({
       monto: montoNeto,
@@ -98,6 +129,8 @@ async function ejecutarEventoDominicalProgramado(evento, regla, opciones = {}) {
       transaccionFinancieraId: item.transaccion._id,
       ejecutadoPor: opciones.usuario || "",
       notas: opciones.notas,
+      comprobantePagoId: comprobantePago ? comprobantePago._id : undefined,
+      comprobantePagoNumero: comprobantePago ? comprobantePago.numero : undefined,
     });
   }
   await evento.save();
@@ -105,6 +138,7 @@ async function ejecutarEventoDominicalProgramado(evento, regla, opciones = {}) {
   return {
     evento,
     transaccion: item.transaccion || null,
+    comprobantePago,
     montoPagado: montoNeto,
     saldoPendiente: 0,
   };
@@ -563,9 +597,16 @@ async function ejecutarEventoProgramado(eventoId, opciones = {}) {
       ? fechaCajaDelDia(regla.fechaDesembolso || evento.fechaProgramada) ||
         new Date()
       : new Date();
+  // Fecha contable: la elegida al pagar, o la de la regla si se cambió a mano,
+  // o la del pago (la de siempre). "fecha" (día de la caja menor) no cambia.
+  const fechaContableTx = resolverFechaContable({
+    fechaElegida: opciones.fechaContable,
+    regla,
+    porDefecto: fechaContable,
+  });
   const baseTx = {
     fecha: fechaContable,
-    fechaContable,
+    fechaContable: fechaContableTx,
     sucursal: opciones.sucursal || "matriz",
     cliente: evento.nombreBeneficiario,
     beneficiario: evento.nombreBeneficiario,
@@ -659,6 +700,25 @@ async function ejecutarEventoProgramado(eventoId, opciones = {}) {
     }
   }
 
+  // Comprobante de pago (módulo Comprobante de pago) con el egreso y sus descuentos.
+  const tipoPagoComprobante = evento.tipoRegla || regla.tipoRegla;
+  const comprobantePago = await crearComprobantePagoSeguro({
+    evento,
+    regla,
+    transaccion: tx,
+    transaccionesDescuento,
+    montoPagado: montoPagar,
+    concepto:
+      tipoPagoComprobante === "D"
+        ? esDesembolsoAnticipo
+          ? "Desembolso anticipo"
+          : "Desembolso préstamo"
+        : tipoPagoComprobante === "A"
+        ? "Pago de nómina"
+        : "Pago nómina (otros pagos)",
+    opciones: { usuario: opciones.usuario, sucursal: baseTx.sucursal },
+  });
+
   evento.pagosParciales = evento.pagosParciales || [];
   evento.pagosParciales.push({
     monto: montoPagar,
@@ -666,6 +726,8 @@ async function ejecutarEventoProgramado(eventoId, opciones = {}) {
     transaccionFinancieraId: txReferencia ? txReferencia._id : undefined,
     ejecutadoPor: opciones.usuario || "",
     notas: textoNotas(evento.notas, regla.notas, opciones.notas),
+    comprobantePagoId: comprobantePago ? comprobantePago._id : undefined,
+    comprobantePagoNumero: comprobantePago ? comprobantePago.numero : undefined,
   });
 
   evento.montoPagado = redondear2(montoYaPagado + montoPagar);
@@ -736,6 +798,7 @@ async function ejecutarEventoProgramado(eventoId, opciones = {}) {
     transaccion: tx,
     transaccionesDescuento,
     pagoFactura,
+    comprobantePago,
     montoPagado: montoPagar,
     saldoPendiente: redondear2(Number(evento.monto) - evento.montoPagado),
     puedeExtender,
@@ -743,6 +806,272 @@ async function ejecutarEventoProgramado(eventoId, opciones = {}) {
     cuotasExtension: puedeExtender
       ? tipoANominaService.CUOTAS_EXTENSION_ASIGNACION
       : 0,
+  };
+}
+
+/** Rango [00:00, 24:00) del día en Ecuador (UTC-5) de una fecha. */
+function rangoDiaEcuador(fecha) {
+  const ms = new Date(fecha).getTime() - 5 * 3600 * 1000;
+  const d = new Date(ms);
+  const inicio = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 5, 0, 0));
+  const fin = new Date(inicio.getTime() + 24 * 3600 * 1000);
+  return { inicio, fin };
+}
+
+/** Transacciones financieras que generó el pago de un evento ejecutado. */
+async function transaccionesDelPagoEjecutado(evento) {
+  const ids = new Set();
+  (evento.pagosParciales || []).forEach((p) => {
+    if (p.transaccionFinancieraId) ids.add(String(p.transaccionFinancieraId));
+  });
+  if (evento.transaccionFinancieraId) ids.add(String(evento.transaccionFinancieraId));
+
+  const principales = ids.size
+    ? await TransaccionFinanciera.find({ _id: { $in: [...ids] } })
+    : [];
+  const filtros = [];
+  // Pagos nuevos: egreso y descuentos comparten el número de comprobante (CP...).
+  const numerosCP = (evento.pagosParciales || [])
+    .map((p) => p.comprobantePagoNumero)
+    .filter(Boolean);
+  if (numerosCP.length) filtros.push({ rCajaId: { $in: numerosCP } });
+  // Pagos anteriores al comprobante: descuentos guardados en el mismo instante que el egreso.
+  principales.forEach((t) => {
+    if (!t.createdAt || !t.cedula) return;
+    filtros.push({
+      cedula: t.cedula,
+      tipoTransaccion: { $in: ["DESCUENTO_NOMINA", "DESCUENTO_PRESTAMO_NOMINA"] },
+      createdAt: {
+        $gte: new Date(t.createdAt.getTime() - 5000),
+        $lte: new Date(t.createdAt.getTime() + 5000),
+      },
+    });
+  });
+  const extra = filtros.length ? await TransaccionFinanciera.find({ $or: filtros }) : [];
+  const porId = new Map();
+  [...principales, ...extra].forEach((t) => porId.set(String(t._id), t));
+  return [...porId.values()];
+}
+
+/**
+ * Antes de eliminar el pago de un desembolso de préstamo/anticipo, comprueba que
+ * los valores cuadren y que el préstamo no tenga movimientos posteriores; si algo
+ * no coincide se rechaza para no descuadrar el préstamo.
+ */
+async function validarEliminacionDesembolso(evento, regla, transacciones) {
+  const etiqueta = (regla && regla.codigoPrestamo) || evento.codigoPrestamo || "el préstamo";
+  if (!regla || regla.tipoRegla !== "D") {
+    throw new Error("No se encontró el préstamo/anticipo de este desembolso");
+  }
+  if (["Anulada", "Cancelada"].includes(regla.estadoRegla)) {
+    throw new Error(`${etiqueta} está ${regla.estadoRegla}: no se puede eliminar su desembolso`);
+  }
+
+  // 1) Sin abonos: descuentos en nómina, cobros, abonos extraordinarios ni aplicado a factura.
+  const abonos = regla.abonosPrestamo || [];
+  const totalAbonos = redondear2(abonos.reduce((s, a) => s + (Number(a.monto) || 0), 0));
+  if (abonos.length || (regla.cuotasPagadasPrestamo || []).length) {
+    throw new Error(
+      `${etiqueta} ya tiene ${abonos.length || regla.cuotasPagadasPrestamo.length} abono(s)/cuota(s) pagada(s)` +
+        (totalAbonos > 0.009 ? ` por $${totalAbonos.toFixed(2)}` : "") +
+        ": no se puede eliminar el desembolso sin revertir primero esos pagos"
+    );
+  }
+  const EventoCobroPrestamo = require("../models/eventoCobroPrestamo");
+  const cobrosPagados = await EventoCobroPrestamo.countDocuments({
+    reglaPagoId: regla._id,
+    $or: [{ montoPagado: { $gt: 0.009 } }, { estado: { $in: ["Ejecutado", "Parcial"] } }],
+  });
+  if (cobrosPagados) {
+    throw new Error(`${etiqueta} ya tiene ${cobrosPagados} cobro(s) registrado(s): no se puede eliminar el desembolso`);
+  }
+
+  // 2) El saldo del préstamo debe seguir completo (no se ha cobrado nada).
+  const deuda = redondear2(
+    Number(regla.montoTotalDeuda) || Number(regla.montoPrestado) || Number(regla.monto) || 0
+  );
+  if (
+    regla.saldoPendientePrestamo != null &&
+    Math.abs(redondear2(regla.saldoPendientePrestamo) - deuda) > 0.01
+  ) {
+    throw new Error(
+      `El saldo de ${etiqueta} ($${redondear2(regla.saldoPendientePrestamo).toFixed(2)}) no coincide con su deuda ($${deuda.toFixed(2)}): no se puede eliminar el desembolso`
+    );
+  }
+
+  // 3) Las transacciones deben ser solo el egreso del desembolso de ESTE préstamo.
+  if (!transacciones.length) {
+    throw new Error("No se encontraron las transacciones financieras del desembolso");
+  }
+  const ajenas = transacciones.filter(
+    (t) =>
+      t.tipoTransaccion !== "DESEMBOLSO_PRESTAMO_NOMINA" ||
+      (t.referenciaPrestamo && String(t.referenciaPrestamo) !== String(regla._id))
+  );
+  if (ajenas.length) {
+    throw new Error(
+      `El pago tiene ${ajenas.length} transacción(es) que no son del desembolso de ${etiqueta}: revise antes de eliminar`
+    );
+  }
+
+  // 4) Montos: transacciones = monto pagado del evento = monto prestado.
+  const totalTx = redondear2(transacciones.reduce((s, t) => s + (Number(t.valor) || 0), 0));
+  const pagadoEvento = redondear2(evento.montoPagado);
+  const prestado = redondear2(Number(regla.montoPrestado) || Number(evento.monto) || 0);
+  if (Math.abs(totalTx - pagadoEvento) > 0.01 || Math.abs(pagadoEvento - prestado) > 0.01) {
+    throw new Error(
+      `Los valores no cuadran (transacciones $${totalTx.toFixed(2)}, pagado en el evento $${pagadoEvento.toFixed(2)}, monto prestado $${prestado.toFixed(2)}): no se elimina el desembolso`
+    );
+  }
+}
+
+/**
+ * Elimina un pago ya ejecutado: borra sus transacciones financieras y el evento,
+ * revierte los abonos a préstamos que hicieron sus descuentos y anula su comprobante de pago.
+ * Solo administradores. No aplica a pagos dominicales, desembolsos de préstamos/anticipos
+ * ni pagos asociados a facturas de proveedor, ni si la caja menor del día está cerrada.
+ */
+async function eliminarPagoEjecutado(eventoId, opciones = {}) {
+  if (opciones.esAdministrador !== true) {
+    throw new Error("Solo un administrador puede eliminar un pago ejecutado");
+  }
+  const evento = await EventoPagoProgramado.findById(eventoId);
+  if (!evento) throw new Error("Evento programado no encontrado");
+  if (evento.estado !== "Ejecutado") {
+    throw new Error("Solo se pueden eliminar pagos en estado Ejecutado");
+  }
+  const regla = await ReglaPagoNomina.findById(evento.reglaPagoId);
+  const tipo = evento.tipoRegla || (regla && regla.tipoRegla);
+  const esDesembolso = tipo === "D";
+  if (esEventoMontoVariable(evento, regla)) {
+    throw new Error("No se puede eliminar un pago dominical ya liquidado");
+  }
+  if (evento.facturaProveedorId || (regla && regla.asociarFacturaPendiente && regla.facturaProveedorId)) {
+    throw new Error("No se puede eliminar un pago asociado a una factura de proveedor");
+  }
+
+  const transacciones = await transaccionesDelPagoEjecutado(evento);
+  if (esDesembolso) {
+    await validarEliminacionDesembolso(evento, regla, transacciones);
+  }
+
+  // No tocar cajas menores ya cerradas.
+  for (const t of transacciones) {
+    if (!t.fecha) continue;
+    const { inicio, fin } = rangoDiaEcuador(t.fecha);
+    // eslint-disable-next-line no-await-in-loop
+    const cerrada = await CajaMenor.findOne({
+      // cajaMenor.fecha se guarda como texto ISO ("2026-10-16T05:00:00.000Z").
+      fecha: { $gte: inicio.toISOString(), $lt: fin.toISOString() },
+      sucursal: t.sucursal || "matriz",
+      estado: "Cerrada",
+    }).lean();
+    if (cerrada) {
+      throw new Error(
+        `La caja menor del ${formatoFechaCalendario(inicio)} (${t.sucursal || "matriz"}) está cerrada: ábrala antes de eliminar el pago`
+      );
+    }
+  }
+
+  // Revertir abonos a préstamos hechos con los descuentos de este pago.
+  const { registrarBitacoraPrestamo } = require("../utils/bitacoraPrestamoNomina");
+  const { recalcularPrestamosBeneficiario } = require("../utils/proyeccionPagosTipoD");
+  const prestamos = await ReglaPagoNomina.find({
+    tipoRegla: "D",
+    "abonosPrestamo.eventoPagoId": evento._id,
+  });
+  const prestamosRevertidos = [];
+  for (const reglaD of prestamos) {
+    const abonos = (reglaD.abonosPrestamo || []).filter(
+      (a) => String(a.eventoPagoId) === String(evento._id)
+    );
+    const monto = redondear2(abonos.reduce((s, a) => s + (Number(a.monto) || 0), 0));
+    if (!(monto > 0.009)) continue;
+    const saldoAntes = redondear2(Number(reglaD.saldoPendientePrestamo) || 0);
+    reglaD.saldoPendientePrestamo = redondear2(saldoAntes + monto);
+    reglaD.abonosPrestamo = (reglaD.abonosPrestamo || []).filter(
+      (a) => String(a.eventoPagoId) !== String(evento._id)
+    );
+    if (reglaD.estadoRegla === "Finalizada" && reglaD.saldoPendientePrestamo > 0.009) {
+      reglaD.estadoRegla = "Autorizada";
+    }
+    // eslint-disable-next-line no-await-in-loop
+    await reglaD.save();
+    // eslint-disable-next-line no-await-in-loop
+    await registrarBitacoraPrestamo({
+      regla: reglaD,
+      tipoMovimiento: "Reverso descuento nomina",
+      monto,
+      saldoAntes,
+      saldoDespues: reglaD.saldoPendientePrestamo,
+      eventoPagoId: evento._id,
+      ejecutadoPor: opciones.usuario || "",
+      notas: `Pago eliminado: ${evento.transaccionNomina || "nómina"} cuota ${evento.numeroCuota}/${evento.totalCuotas}`,
+    });
+    prestamosRevertidos.push({
+      codigo: reglaD.codigoPrestamo || String(reglaD._id),
+      monto,
+      saldo: reglaD.saldoPendientePrestamo,
+    });
+  }
+
+  // Anular el comprobante de pago del pago eliminado.
+  const comprobantesIds = (evento.pagosParciales || [])
+    .map((p) => p.comprobantePagoId)
+    .filter(Boolean);
+  const comprobantesNumeros = (evento.pagosParciales || [])
+    .map((p) => p.comprobantePagoNumero)
+    .filter(Boolean);
+  if (comprobantesIds.length) {
+    const comps = await ComprobantePago.find({ _id: { $in: comprobantesIds } });
+    for (const c of comps) {
+      c.estadoComprobante = "Anulado";
+      c.observaciones = `${c.observaciones || ""}.. Documento Anulado: pago de nómina eliminado por ${
+        opciones.usuario || "administrador"
+      }`;
+      // eslint-disable-next-line no-await-in-loop
+      await c.save();
+    }
+  }
+
+  const resumenTransacciones = transacciones.map((t) => ({
+    subCuenta: t.subCuenta,
+    valor: t.valor,
+    tipoTransaccion: t.tipoTransaccion,
+  }));
+  if (transacciones.length) {
+    await TransaccionFinanciera.deleteMany({ _id: { $in: transacciones.map((t) => t._id) } });
+  }
+  if (esDesembolso) {
+    // El desembolso es único por préstamo: el evento vuelve a Pendiente para poder
+    // pagarse de nuevo. El préstamo (monto, saldo, cuotas) no se modifica.
+    await EventoPagoProgramado.updateOne(
+      { _id: evento._id },
+      {
+        $set: { estado: "Pendiente", montoPagado: 0, pagosParciales: [] },
+        $unset: { transaccionFinancieraId: "", ejecutadoPor: "", fechaEjecucion: "" },
+      }
+    );
+  } else {
+    await EventoPagoProgramado.deleteOne({ _id: evento._id });
+  }
+
+  if (evento.cedulaBeneficiario && prestamosRevertidos.length) {
+    await recalcularPrestamosBeneficiario(evento.cedulaBeneficiario);
+  }
+
+  console.log(
+    `[Nómina] Pago eliminado por ${opciones.usuario || "?"}: evento ${evento._id} (${evento.nombreBeneficiario}, ${evento.transaccionNomina} ${evento.numeroCuota}/${evento.totalCuotas}), ${transacciones.length} transacción(es)`
+  );
+
+  return {
+    eventoId: String(evento._id),
+    beneficiario: evento.nombreBeneficiario,
+    esDesembolso,
+    eventoReabierto: esDesembolso,
+    transaccionesEliminadas: resumenTransacciones,
+    comprobantesAnulados: comprobantesNumeros,
+    prestamosRevertidos,
   };
 }
 
@@ -769,7 +1098,7 @@ async function registrarTransaccionesDescuento(baseTx, lineas, cuentaPago, event
     if (!(monto > 0.009)) continue;
     const subCuentaDesc =
       linea.subCuenta ||
-      subCuentaDescuentoNomina(linea.transaccionNomina) ||
+      subCuentaDescuentoNomina(linea.transaccionNomina, undefined, evento && evento.transaccionNomina) ||
       SUB_CUENTA_DESCUENTO;
     const cuentaDesc = await resolverCuentaDesdeSubCuenta(subCuentaDesc);
     const tipoCuentaDesc = esSubCuentaPrestamoNomina(subCuentaDesc)
@@ -843,7 +1172,8 @@ async function obtenerLineasDescuentoEvento(evento, reglaA) {
         transaccionNomina: reglaC.transaccionNomina,
         subCuenta: subCuentaDescuentoNomina(
           reglaC.transaccionNomina,
-          reglaC.tipoBeneficiario
+          reglaC.tipoBeneficiario,
+          evento.transaccionNomina
         ),
         monto: redondear2(monto),
         centroCosto: (reglaC.centroCosto || "").trim() || undefined,
@@ -857,7 +1187,9 @@ async function obtenerLineasDescuentoEvento(evento, reglaA) {
     lineas.push({
       etiqueta: linea.etiqueta,
       transaccionNomina: linea.transaccionNomina,
-      subCuenta: linea.subCuenta || subCuentaDescuentoNomina(linea.transaccionNomina, reglaA?.tipoBeneficiario),
+      subCuenta:
+        linea.subCuenta ||
+        subCuentaDescuentoNomina(linea.transaccionNomina, reglaA?.tipoBeneficiario, evento.transaccionNomina),
       monto: redondear2(linea.monto),
       centroCosto: linea.centroCosto,
       notas: linea.notas,
@@ -872,13 +1204,13 @@ async function obtenerLineasDescuentoEvento(evento, reglaA) {
   if (!lineas.length && montoDescuento > 0) {
     lineas.push({
       etiqueta: "Descuento",
-      subCuenta: SUBCUENTAS_NOMINA.DESCUENTOS,
+      subCuenta: subCuentaDescuentosSegunPago(evento.transaccionNomina),
       monto: montoDescuento,
     });
   } else if (montoDescuento > sumaLineas + 0.009) {
     lineas.push({
       etiqueta: "Descuento",
-      subCuenta: SUBCUENTAS_NOMINA.DESCUENTOS,
+      subCuenta: subCuentaDescuentosSegunPago(evento.transaccionNomina),
       monto: redondear2(montoDescuento - sumaLineas),
     });
   }
@@ -1302,6 +1634,9 @@ module.exports = {
   generarEventosProgramados,
   eliminarEventosNoPagadosRegla,
   ejecutarEventoProgramado,
+  eliminarPagoEjecutado,
+  transaccionesDelPagoEjecutado,
+  validarEliminacionDesembolso,
   autorizarEventoFueraPlazo,
   autorizarPagoAdicional,
   reporteEstadoEmpleado,

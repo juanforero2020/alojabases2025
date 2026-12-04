@@ -20,6 +20,8 @@ const SUBCUENTAS_NOMINA = {
   SERVICIOS: "1.7.5 Servicios",
   SEGURIDAD_SOCIAL: "1.3.3 Nominas_Seguridad Social",
   DESCUENTOS: "1.3.4 Nominas_Descuentos",
+  // Descuentos (p. ej. anticipos) aplicados al pagar un arriendo.
+  ARRIENDOS_DESCUENTOS: "1.3.4 Arriendos_Descuentos",
   PRESTAMOS: "1.3.3 Pago o Abono Préstamo",
   PRESTAMOS_INTERNOS: "2.1.0 Internos",
   PRESTAMOS_EXTERNOS: "2.2.1 Externos",
@@ -66,6 +68,10 @@ const MAPA_CUENTA_POR_SUBCUENTA = {
     cuenta: CUENTA_INGRESOS,
     tipoCuenta: "Ingresos",
   },
+  [SUBCUENTAS_NOMINA.ARRIENDOS_DESCUENTOS]: {
+    cuenta: CUENTA_INGRESOS,
+    tipoCuenta: "Ingresos",
+  },
   [SUBCUENTAS_NOMINA.PRESTAMOS]: {
     cuenta: CUENTA_INGRESOS,
     tipoCuenta: "Ingresos",
@@ -105,6 +111,7 @@ const SUBCUENTAS_CONSULTA_NOMINAS = [
   SUBCUENTAS_NOMINA.SERVICIOS,
   SUBCUENTAS_NOMINA.SEGURIDAD_SOCIAL,
   SUBCUENTAS_NOMINA.DESCUENTOS,
+  SUBCUENTAS_NOMINA.ARRIENDOS_DESCUENTOS,
   SUBCUENTAS_NOMINA.PRESTAMOS_INTERNOS,
   SUBCUENTAS_NOMINA.PRESTAMOS_EXTERNOS,
 ];
@@ -259,7 +266,19 @@ function subCuentaPagoNomina({
   return SUBCUENTAS_NOMINA.NOMINAS;
 }
 
-function subCuentaDescuentoNomina(transaccionNomina, tipoBeneficiario) {
+/** Subcuenta "_Descuentos" según el pago al que se aplica el descuento (arriendo o nómina). */
+function subCuentaDescuentosSegunPago(transaccionPago) {
+  return normalizarTexto(transaccionPago).includes("arriendo")
+    ? SUBCUENTAS_NOMINA.ARRIENDOS_DESCUENTOS
+    : SUBCUENTAS_NOMINA.DESCUENTOS;
+}
+
+/**
+ * @param transaccionNomina  transacción de la regla que descuenta (anticipo, préstamo, ...)
+ * @param tipoBeneficiario   (no se usa; se mantiene por compatibilidad)
+ * @param transaccionPago    transacción del pago donde se aplica (p. ej. "Arriendos")
+ */
+function subCuentaDescuentoNomina(transaccionNomina, tipoBeneficiario, transaccionPago) {
   const t = normalizarTexto(transaccionNomina);
   if (t.includes("seguridad social")) {
     return SUBCUENTAS_NOMINA.SEGURIDAD_SOCIAL;
@@ -267,10 +286,7 @@ function subCuentaDescuentoNomina(transaccionNomina, tipoBeneficiario) {
   if (t.includes("prestamo") || t.includes("préstamo")) {
     return subCuentaAbonoPrestamoNomina();
   }
-  if (t.includes("anticipo")) {
-    return SUBCUENTAS_NOMINA.DESCUENTOS;
-  }
-  return SUBCUENTAS_NOMINA.DESCUENTOS;
+  return subCuentaDescuentosSegunPago(transaccionPago);
 }
 
 module.exports = {
@@ -283,6 +299,7 @@ module.exports = {
   PREFIJO_SUBCUENTA_ANTICIPO,
   subCuentaPagoNomina,
   subCuentaDescuentoNomina,
+  subCuentaDescuentosSegunPago,
   subCuentaPrestamoNomina,
   subCuentaAbonoPrestamoNomina,
   subCuentaAnticipoPorEvento,
