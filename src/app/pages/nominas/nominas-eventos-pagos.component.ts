@@ -3413,7 +3413,7 @@ export class NominasEventosPagosComponent implements OnInit {
       ...this.formulario,
       creadoPor: this.usuarioNombre,
       notas:
-        this.esTipoB || this.esTipoC || this.esTipoD
+        this.esTipoA || this.esTipoB || this.esTipoC || this.esTipoD
           ? String(this.formulario.notas || "").trim()
           : "",
     };

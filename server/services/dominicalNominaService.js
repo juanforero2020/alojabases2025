@@ -310,11 +310,12 @@ async function marcarEventoProgramadoDominicalLiquidado(
       fecha: new Date(),
       transaccionFinancieraId: txId,
       ejecutadoPor: opciones.usuario || "",
-      notas: construirNotasPagoDominical(
-        item,
-        fechaDom,
-        "Liquidación dominical masiva"
-      ),
+      notas: [
+        construirNotasPagoDominical(item, fechaDom, "Liquidación dominical masiva"),
+        String(evento.notas || "").trim(),
+      ]
+        .filter(Boolean)
+        .join(" | "),
     });
   }
 
@@ -808,7 +809,7 @@ async function liquidarDominical(fecha, opciones = {}) {
     // Fecha contable: la elegida al pagar, la de la regla si se cambió a mano, o el domingo.
     const reglaContable = item.reglaId
       ? await ReglaPagoNomina.findById(item.reglaId)
-          .select("fechaContable fechaContableManual")
+          .select("fechaContable fechaContableManual notas")
           .lean()
       : null;
     const fechaContableItem = resolverFechaContable({
@@ -875,6 +876,10 @@ async function liquidarDominical(fecha, opciones = {}) {
             `Facturación base cálculo $${item.facturacionNetaCalculo ?? simulacion.facturacion.facturacionNeta}. Rango ${item.rangoAplicado}.${
               montoDescPrestamo > 0
                 ? ` Descuento préstamo $${montoDescPrestamo.toFixed(2)}.`
+                : ""
+            }${
+              String(reglaContable?.notas || "").trim()
+                ? ` Nota: ${String(reglaContable.notas).trim()}.`
                 : ""
             }`
           ),

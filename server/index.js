@@ -34,8 +34,14 @@ app.use(bodyParser.json({limit: '50mb', extended: true}))
 app.use(bodyParser.urlencoded({limit: '50mb', extended: true}))
 app.use(express.static(path.join(__dirname,'frontend')));
 app.use('/server/uploads', express.static('server/uploads'));
+// Archivos subidos (fotos de catálogo) en carpeta fuera del código. Ver server/utils/uploadsConfig.js
+const { UPLOADS_DIR, URL_UPLOADS, asegurarCarpeta } = require('./utils/uploadsConfig');
+asegurarCarpeta(UPLOADS_DIR);
+app.use(URL_UPLOADS, express.static(UPLOADS_DIR, { maxAge: '30d', immutable: true, index: false }));
+console.log('Carpeta de archivos subidos:', UPLOADS_DIR);
 
 app.use('/usuario', require('./routes/userRoutes'));
+app.use('/catalogo/imagenes', require('./routes/catalogoImagenesRoutes'));
 app.use('/catalogo', require('./routes/catalogoRoutes'));
 app.use('/clientes', require('./routes/clientesRoutes'));
 app.use('/facturas', require('./routes/facturaRoutes'));

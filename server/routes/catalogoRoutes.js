@@ -2,6 +2,23 @@
 const { Router } = require('express');
 const router = Router();
 const Catalogo = require('../models/catalogo')
+const { eliminarArchivoPublico, URL_UPLOADS } = require('../utils/uploadsConfig')
+
+/**
+ * Borra del disco las fotos que este producto ya no usa, siempre que sean archivos
+ * nuestros (/uploads/...) y ningún otro producto las tenga referenciadas.
+ */
+async function limpiarImagenesHuerfanas(rutas, idProducto) {
+    const propias = [...new Set((rutas || []).map((r) => String(r || '')))]
+        .filter((r) => r.startsWith(URL_UPLOADS + '/'));
+    for (const ruta of propias) {
+        const enUso = await Catalogo.exists({
+            _id: { $ne: idProducto },
+            $or: [{ IMAGEN: ruta }, { IMAGEN_PRINCIPAL: ruta }],
+        });
+        if (!enUso) await eliminarArchivoPublico(ruta);
+    }
+}
 
 router.post('/newCatalogo', async (req, res) => {
     console.log("entre aqui ")
@@ -93,8 +110,14 @@ router.put('/update/:id', async (req, res,next) => {
         estado2:req.body.estado2,
         notas:req.body.notas,
         precio:req.body.precio};
+    const anterior = await Catalogo.findById(id).select('IMAGEN IMAGEN_PRINCIPAL').lean();
     await Catalogo.findByIdAndUpdate(id, {$set: newPCatalogo}, {new: true});
     res.json({status: 'Actualización Exitosa'}); 
+    if (anterior && Array.isArray(req.body.IMAGEN)) {
+        const nuevas = new Set([...(req.body.IMAGEN || []), req.body.IMAGEN_PRINCIPAL].map(String));
+        const quitadas = [...(anterior.IMAGEN || []), anterior.IMAGEN_PRINCIPAL].filter((r) => r && !nuevas.has(String(r)));
+        limpiarImagenesHuerfanas(quitadas, id).catch((e) => console.error('Limpieza de imágenes:', e.message));
+    }
 })
 
 
@@ -114,8 +137,12 @@ router.put('/updateAplicacion/:producto/:aplicacion', async (req, res,next) => {
 })
 
 router.delete('/delete/:id', async (req, res,next) => {
-    await Catalogo.findByIdAndRemove(req.params.id);
+    const eliminado = await Catalogo.findByIdAndRemove(req.params.id);
     res.json({status: 'Catálogo Eliminado'});
+    if (eliminado) {
+        limpiarImagenesHuerfanas([...(eliminado.IMAGEN || []), eliminado.IMAGEN_PRINCIPAL], req.params.id)
+            .catch((e) => console.error('Limpieza de imágenes:', e.message));
+    }
 })
 
 

@@ -12,6 +12,8 @@ import { ControlPreciosService } from 'src/app/servicios/control-precios.service
 import { precios } from '../control-precios/controlPrecios';
 import { Observable } from 'rxjs';
 import { BulkUploadService } from 'src/app/servicios/bulk-upload.service';
+import { CatalogoImagenesService, MAX_IMAGENES_POR_ENVIO } from 'src/app/servicios/catalogo-imagenes.service';
+import { environment } from 'src/environments/environment';
 import { user } from '../user/user';
 import { AuthenService } from 'src/app/servicios/authen.service';
 import { AuthService } from 'src/app/shared/services';
@@ -77,7 +79,7 @@ export class CatalogoComponent implements OnInit {
   nuevoProducto:producto
   productoElim:producto
   catalogo3:catalogo
-  catalogo2 = {
+  catalogo2: any = {
     PRODUCTO:"",
     NOMBRE_PRODUCTO:"",
     CLASIFICA:"",
@@ -103,6 +105,10 @@ export class CatalogoComponent implements OnInit {
     precio:0,
     notas:""
   }
+
+  /** Formulario vacío (para limpiar la edición cuando no hay producto elegido). */
+  private readonly catalogoVacio = JSON.parse(JSON.stringify(this.catalogo2));
+
 
   catalogo4 = {
     PRODUCTO:"",
@@ -172,6 +178,7 @@ export class CatalogoComponent implements OnInit {
     public authService: AuthenService,
     public authenService:AuthenService, 
     private uploadService: BulkUploadService,
+    private catalogoImagenesService: CatalogoImagenesService,
     public aplicacionesService:ControlPreciosService, 
     public serviceUpload:UploadService, 
     public opcionesService:OpcionesCatalogoService, 
@@ -614,13 +621,7 @@ export class CatalogoComponent implements OnInit {
       if(this.selectedFiles==undefined){
         this.newProducto()
       }else{
-        var x = document.getElementById("nombreIM");
-        x.style.display = "none";
-        this.message = '';
-        this.contadorArchivos=this.selectedFiles.length
-        for (let i = 0; i < this.selectedFiles.length; i++) {
-          this.upload4(i, this.selectedFiles[i]);
-        }
+        this.subirImagenesYContinuar(() => this.newProducto());
       }
      
       
@@ -636,13 +637,7 @@ export class CatalogoComponent implements OnInit {
   uploadFiles2() {
     this.catalogo2.PRODUCTO= this.catalogo2.CLASIFICA+" - "+this.catalogo2.NOMBRE_PRODUCTO +" - "+this.catalogo2.DIM
     if(this.catalogo2.PRODUCTO!="" && this.catalogo2.CLASIFICA!="" && this.catalogo2.porcentaje_ganancia!=0 &&this.catalogo2.DIM!="" &&this.catalogo2.REFERENCIA!="" ){
-      var x = document.getElementById("nombreIM");
-      x.style.display = "none";
-      this.message = '';
-      this.contadorArchivos=this.selectedFiles.length
-      for (let i = 0; i < this.selectedFiles.length; i++) {
-        this.upload5(i, this.selectedFiles[i]);
-      }
+      this.subirImagenesYContinuar(() => this.continuarGuardando());
     }else{
       Swal.fire({
         title: 'Error',
@@ -694,60 +689,101 @@ export class CatalogoComponent implements OnInit {
 
   }
 
-  upload5(idx, file) {
-    
-    this.progressInfos[idx] = { value: 0, fileName: file.name };
-  
-    this.uploadService.upload(file).subscribe(
-      event => {
-        if (event.type === HttpEventType.UploadProgress) {
-          this.progressInfos[idx].value = Math.round(100 * event.loaded / event.total);
-        } else if (event instanceof HttpResponse) {
-          this.fileInfos = this.uploadService.getFiles();
-          this.catalogo2.IMAGEN.push(event.body)
-          this.contadorImagenes++
-          this.validarContador2(this.contadorImagenes)
-         //this.fileInfos = pathy;
-        }
-      },
-      err => {
-        this.progressInfos[idx].value = 0;
-        this.message = 'Could not upload the file:' + file.name;
-      });
+  /**
+   * Sube las fotos seleccionadas a la carpeta del servidor (comprimidas en el navegador)
+   * y al terminar todas ejecuta `alTerminar` (guardar o actualizar el producto).
+   * En IMAGEN se guarda la ruta relativa que devuelve el servidor, en el mismo orden elegido.
+   */
+  private subirImagenesYContinuar(alTerminar: () => void) {
+    const archivos: File[] = Array.from(this.selectedFiles || []);
+    if (!archivos.length) {
+      alTerminar();
+      return;
+    }
+    if (archivos.length > MAX_IMAGENES_POR_ENVIO) {
+      Swal.fire('Demasiadas imágenes', `Puede subir máximo ${MAX_IMAGENES_POR_ENVIO} imágenes a la vez`, 'warning');
+      return;
+    }
+    const errores = archivos
+      .map(file => this.catalogoImagenesService.validarArchivo(file))
+      .filter(Boolean);
+    if (errores.length) {
+      Swal.fire({ title: 'Imágenes no válidas', html: errores.join('<br>'), icon: 'error' });
+      return;
+    }
+
+    this.message = '';
+    this.progressInfos = [];
+    this.contadorImagenes = 0;
+    this.contadorArchivos = archivos.length;
+    const rutas: string[] = new Array(archivos.length);
+    const fallidas: string[] = [];
+
+    const terminarUna = () => {
+      this.contadorImagenes++;
+      if (this.contadorImagenes < this.contadorArchivos) return;
+      if (!this.catalogo2.IMAGEN) this.catalogo2.IMAGEN = [];
+      rutas.filter(Boolean).forEach(ruta => this.catalogo2.IMAGEN.push(ruta));
+      this.limpiarSeleccionArchivos();
+      if (!fallidas.length) {
+        alTerminar();
+        return;
+      }
+      this.message = 'No se pudieron subir: ' + fallidas.join(' | ');
+      Swal.fire({
+        title: 'Algunas imágenes no se subieron',
+        html: fallidas.join('<br>') + '<br><br>¿Desea guardar el producto de todas formas?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, guardar',
+        cancelButtonText: 'No'
+      }).then(r => { if (r.value) alTerminar(); });
+    };
+
+    archivos.forEach((file, idx) => {
+      this.progressInfos[idx] = { value: 0, fileName: file.name };
+      this.catalogoImagenesService.subir(file).subscribe(
+        event => {
+          if (event.type === HttpEventType.UploadProgress) {
+            this.progressInfos[idx].value = Math.round(100 * event.loaded / (event.total || 1));
+          } else if (event instanceof HttpResponse) {
+            this.progressInfos[idx].value = 100;
+            rutas[idx] = event.body && event.body.ruta;
+            terminarUna();
+          }
+        },
+        err => {
+          this.progressInfos[idx].value = 0;
+          fallidas.push(`${file.name}: ${(err && err.error && err.error.error) || 'error de conexión'}`);
+          terminarUna();
+        });
+    });
   }
 
-  validarContador2(cont:number){
-    if(cont == this.contadorArchivos)
-      this.continuarGuardando()
+  private limpiarSeleccionArchivos() {
+    this.selectedFiles = undefined;
+    document.querySelectorAll<HTMLInputElement>('input[type=file]').forEach(input => input.value = '');
+    ['nombreIM', 'nombreIM2'].forEach(id => {
+      const x = document.getElementById(id);
+      if (x) x.style.display = 'none';
+    });
   }
 
-  upload4(idx, file) {
-    
-    this.progressInfos[idx] = { value: 0, fileName: file.name };
-  
-    this.uploadService.upload(file).subscribe(
-      event => {
-        if (event.type === HttpEventType.UploadProgress) {
-          this.progressInfos[idx].value = Math.round(100 * event.loaded / event.total);
-        } else if (event instanceof HttpResponse) {
-          this.fileInfos = this.uploadService.getFiles();
-          this.catalogo2.IMAGEN.push(event.body)
-          this.contadorImagenes++
-          this.validarContador(this.contadorImagenes)
-         //this.fileInfos = pathy;
-        }
-      },
-      err => {
-        this.progressInfos[idx].value = 0;
-        this.message = 'Could not upload the file:' + file.name;
-      });
+  /**
+   * Las fotos nuevas se guardan como ruta relativa (/uploads/...). Se les antepone el servidor
+   * de la API para que carguen también en desarrollo (ng serve en otro puerto).
+   * Las antiguas (http://... o data:...) se devuelven tal cual.
+   */
+  urlImagen(ruta: string): string {
+    const r = String(ruta || '');
+    return r.startsWith('/uploads/') ? `${environment.services.urlServices}${r}` : r;
   }
 
-
-  validarContador(cont:number){
-    if(cont == this.contadorArchivos)
-      this.newProducto()
-
+  /** Mueve la foto al primer lugar: la primera es la IMAGEN_PRINCIPAL al guardar. */
+  marcarImagenPrincipal(i: number) {
+    if (!this.catalogo2.IMAGEN || i <= 0) return;
+    const [imagen] = this.catalogo2.IMAGEN.splice(i, 1);
+    this.catalogo2.IMAGEN.unshift(imagen);
   }
 
   buscarUnidad(e){
@@ -1167,6 +1203,10 @@ _handleReaderLoaded(readerEvt) {
 
 
   updateProducto(){
+    if (!this.catalogo2['_id']) {
+      Swal.fire('Seleccione un producto', 'Elija de la lista el producto que desea actualizar', 'warning');
+      return;
+    }
     if(this.selectedFiles!=undefined)
       this.uploadFiles2()
     else
@@ -1232,6 +1272,10 @@ _handleReaderLoaded(readerEvt) {
   }
 
   deleteProducto(){
+    if (!this.catalogo2['_id']) {
+      Swal.fire('Seleccione un producto', 'Elija de la lista el producto que desea eliminar', 'warning');
+      return;
+    }
     new Promise<any>((resolve, reject) => {
       this.mensajeGuardando()
       this.catalogoService.updateCatalogoEliminacion(this.catalogo2,"Eliminado").subscribe(
@@ -1319,10 +1363,23 @@ _handleReaderLoaded(readerEvt) {
     }     
   }
 
-  buscarProducto(e){
-    this.productosCatalogo.forEach(element=>{
-      if(element.PRODUCTO == this.producto){
-        this.catalogo2= element
+  /**
+   * Carga en el formulario de edición el producto cuyo nombre coincide EXACTAMENTE con el elegido.
+   * Antes se usaba (onChange) del autocomplete, que no se dispara al elegir con el mouse: el formulario
+   * se quedaba con el producto anterior (y sus fotos) aunque el buscador mostrara otro nombre,
+   * y al guardar se actualizaba el producto equivocado.
+   * Se trabaja sobre una COPIA para que los cambios sin guardar no alteren la tabla.
+   */
+  buscarProducto(e?){
+    const nombre = (e && e.value !== undefined ? e.value : this.producto) || '';
+    const encontrado = this.productosCatalogo.find(element => element.PRODUCTO == nombre);
+    if (!encontrado) {
+      if (this.catalogo2['_id']) this.catalogo2 = JSON.parse(JSON.stringify(this.catalogoVacio));
+      return;
+    }
+    [encontrado].forEach(element=>{
+      {
+        this.catalogo2= { ...element, IMAGEN: [...(element.IMAGEN || [])] } as any
         this.catalogo2.PRODUCTO = element.PRODUCTO
         this.catalogo2.CLASIFICA = element.CLASIFICA
         this.catalogo2.ORIGEN= element.ORIGEN
@@ -1432,7 +1489,7 @@ _handleReaderLoaded(readerEvt) {
     this.productosCatalogo.forEach(element=>{
       if(element.PRODUCTO == producto){
         this.catalogoLeido= element
-        this.imagenes=element.IMAGEN
+        this.imagenes=(element.IMAGEN || []).map(img => this.urlImagen(img))
       }
     })
     this.popupvisible= true
@@ -1445,7 +1502,7 @@ _handleReaderLoaded(readerEvt) {
     this.productosCatalogo.forEach(element=>{
       if(element.PRODUCTO == producto){
         this.catalogoLeido= element
-        this.imagenes=element.IMAGEN
+        this.imagenes=(element.IMAGEN || []).map(img => this.urlImagen(img))
       }
     })
     this.popupvisible2= true

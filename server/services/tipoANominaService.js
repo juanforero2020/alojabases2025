@@ -188,6 +188,7 @@ async function generarEventosProgramados(regla, opciones = {}) {
       nombreBeneficiario: reglaObj.nombreBeneficiario,
       modalidadMonto: reglaObj.frecuencia === "Dominical" ? "Variable" : "Periodico",
       estado: "Pendiente",
+      notas: String(reglaObj.notas || "").trim(),
     });
     await doc.save();
     creados.push(doc);
@@ -354,6 +355,7 @@ async function crearEventosAdicionalesRegla(regla, opciones = {}) {
       nombreBeneficiario: reglaObj.nombreBeneficiario,
       modalidadMonto,
       estado: "Pendiente",
+      notas: String(reglaObj.notas || "").trim(),
     });
     await doc.save();
     creados.push(doc);
