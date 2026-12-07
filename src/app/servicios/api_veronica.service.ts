@@ -15,11 +15,11 @@ export class ApiVeronicaService {
 
 
   //******************PRODUCCION VERONICA************ */
-  public APIKEY = "dwRgAygAHxtiSPPDhIup"  //PRODUCCION
-  private URLSECUENCIAL = "https://api.veronica.ec/api/v1.0/empresas" //PRODUCCION
-  private URLFACTURACION = "https://api.veronica.ec/api/v2.0/sri";   //INTEGRACION DIRECTA PRODUCCION
-  private URLFACTURACIONMANUAL = "https://api.veronica.ec/api/v2.0/comprobantes";   //INTEGRACION MANUAL PRODUCCION
-  private URLCONSULTACOMPROBANTES = "https://api.veronica.ec/api/v1.0/comprobantes"; //CONSULTA DE FACTURAS EMITIDAS PRODUCCION
+  public APIKEY = "vk_ef7784c00f964f90_4WDekdT6ABnDteAB9K_aws2390XR5E9oRHNz-KbJ2YQ"  //PRODUCCION
+  private URLSECUENCIAL = "https://api-prod.veronica.ec/api/v1.0/empresas" //PRODUCCION
+  private URLFACTURACION = "https://api-prod.veronica.ec/api/v2.0/sri";   //INTEGRACION DIRECTA PRODUCCION
+  private URLFACTURACIONMANUAL = "https://api-prod.veronica.ec/api/v2.0/comprobantes";   //INTEGRACION MANUAL PRODUCCION
+  private URLCONSULTACOMPROBANTES = "https://api-prod.veronica.ec/api/v1.0/comprobantes"; //CONSULTA DE FACTURAS EMITIDAS PRODUCCION
 
 
   constructor(public http: HttpClient, public router: Router) {}

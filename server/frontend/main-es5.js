@@ -150952,43 +150952,52 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             logApiVeronica.sucursal = dataFactura.sucursal;
             console.log(_this1157.facturaVeronica);
             console.log(logApiVeronica);
-            _this1157.mostrarLoading = false; //this.marcarReprocesoVeronica(dataFactura, false);
-            //TO-DO, DESCOMENTAR LUEGO DE PRUEBAS
+            _this1157.mostrarLoading = false;
 
-            /* this._apiVeronicaService.newFactura(this.facturaVeronica).subscribe(
-              res => {  var resultado = res as ResponseVeronicaDto;
-                        logApiVeronica.objetoResponse = JSON.stringify(res)
-                        logApiVeronica.claveAcceso = resultado.result.claveAccesoConsultada
-                        logApiVeronica.resultado = "OK"
-                        this._logApiVeronicaService.newLog(logApiVeronica).subscribe(
-                          res =>{   this.mostrarLoading = false;
-                                    this.marcarReprocesoVeronica(dataFactura, false);
-                                    Swal.fire({
-                                      title: 'Correcto',
-                                      text: 'Factura registrada con éxito',
-                                      icon: 'success'
-                                    })
-                                    this.traerFacturasMensuales();
-                                },
-                          err => { this.marcarReprocesoVeronica(dataFactura, false); });
-                    },
-              err => {
-                      
-                        logApiVeronica.objetoResponse = JSON.stringify(err);
-                        logApiVeronica.claveAcceso = "";
-                        logApiVeronica.resultado = "NOK"
-                        this._logApiVeronicaService.newLog(logApiVeronica).subscribe(
-                          res =>{   this.mostrarLoading = false;
-                                    this.marcarReprocesoVeronica(dataFactura, false);
-                                    Swal.fire({
-                                      title: 'Error',
-                                      text: 'Error al establecer coneccion con el SRI',
-                                      icon: 'error',
-                                      confirmButtonText: 'Ok'
-                                    })
-                                },
-                          err => { this.marcarReprocesoVeronica(dataFactura, false); });
-                      }); */
+            _this1157.marcarReprocesoVeronica(dataFactura, false); //TO-DO, DESCOMENTAR LUEGO DE PRUEBAS
+
+
+            _this1157._apiVeronicaService.newFactura(_this1157.facturaVeronica).subscribe(function (res) {
+              var resultado = res;
+              logApiVeronica.objetoResponse = JSON.stringify(res);
+              logApiVeronica.claveAcceso = resultado.result.claveAccesoConsultada;
+              logApiVeronica.resultado = "OK";
+
+              _this1157._logApiVeronicaService.newLog(logApiVeronica).subscribe(function (res) {
+                _this1157.mostrarLoading = false;
+
+                _this1157.marcarReprocesoVeronica(dataFactura, false);
+
+                sweetalert2__WEBPACK_IMPORTED_MODULE_4___default.a.fire({
+                  title: 'Correcto',
+                  text: 'Factura registrada con éxito',
+                  icon: 'success'
+                });
+
+                _this1157.traerFacturasMensuales();
+              }, function (err) {
+                _this1157.marcarReprocesoVeronica(dataFactura, false);
+              });
+            }, function (err) {
+              logApiVeronica.objetoResponse = JSON.stringify(err);
+              logApiVeronica.claveAcceso = "";
+              logApiVeronica.resultado = "NOK";
+
+              _this1157._logApiVeronicaService.newLog(logApiVeronica).subscribe(function (res) {
+                _this1157.mostrarLoading = false;
+
+                _this1157.marcarReprocesoVeronica(dataFactura, false);
+
+                sweetalert2__WEBPACK_IMPORTED_MODULE_4___default.a.fire({
+                  title: 'Error',
+                  text: 'Error al establecer coneccion con el SRI',
+                  icon: 'error',
+                  confirmButtonText: 'Ok'
+                });
+              }, function (err) {
+                _this1157.marcarReprocesoVeronica(dataFactura, false);
+              });
+            });
           }, function (err) {
             _this1157.marcarReprocesoVeronica(dataFactura, false);
 
@@ -187452,50 +187461,51 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             });
           }, function (err) {}); //TO-DO, DESCOMENTAR LUEGO DE PRUEBAS
 
-          /* this._apiVeronicaService.newFactura(this.facturaVeronica).subscribe(
-            res => {  var resultado = res as ResponseVeronicaDto;
-                      logApiVeronica.objetoResponse = JSON.stringify(res)
-                      logApiVeronica.claveAcceso = resultado.result.claveAccesoConsultada
-                      logApiVeronica.resultado = "OK"
-                      this._logApiVeronicaService.newLog(logApiVeronica).subscribe(
-                        res =>{   this.mostrarLoading = false;
-                                  Swal.fire({
-                                    title: 'Correcto',
-                                    text: 'Factura registrada con éxito',
-                                    icon: 'success',
-                                    confirmButtonText: 'Ok'
-                                  }).then((result) => {
-                                    if(this.formaPago == "Otros medios Pago" || this.formaPago == "Abonos" || this.formaPago == "Crédito Aliado")
-                                      this.router.navigate(['/recibo-caja'], { queryParams: { id: this.factura.documento_n , tipo: 1 } });
-                                    else
-                                      window.location.reload();
-                                  })
-                              },
-                        err => {  });
-                  },
-            err => {
-                    
-                      logApiVeronica.objetoResponse = JSON.stringify(err);
-                      logApiVeronica.claveAcceso = "";
-                      logApiVeronica.resultado = "NOK"
-                      this._logApiVeronicaService.newLog(logApiVeronica).subscribe(
-                        res =>{
-                                  this.mostrarLoading = false;
-                                  Swal.fire({
-                                    title: 'Error',
-                                    text: 'Error al establecer coneccion con el SRI',
-                                    icon: 'error',
-                                    confirmButtonText: 'Ok'
-                                  }).then((result) => {
-                                    if(this.formaPago == "Otros medios Pago" || this.formaPago == "Abonos" || this.formaPago == "Crédito Aliado")
-                                      this.router.navigate(['/recibo-caja'], { queryParams: { id: this.factura.documento_n , tipo: 1 } });
-                                    else
-                                      window.location.reload();
-                                  })
-                              },
-                        err => {  });
-                    });  */
 
+          this._apiVeronicaService.newFactura(this.facturaVeronica).subscribe(function (res) {
+            var resultado = res;
+            logApiVeronica.objetoResponse = JSON.stringify(res);
+            logApiVeronica.claveAcceso = resultado.result.claveAccesoConsultada;
+            logApiVeronica.resultado = "OK";
+
+            _this1478._logApiVeronicaService.newLog(logApiVeronica).subscribe(function (res) {
+              _this1478.mostrarLoading = false;
+              sweetalert2__WEBPACK_IMPORTED_MODULE_9___default.a.fire({
+                title: 'Correcto',
+                text: 'Factura registrada con éxito',
+                icon: 'success',
+                confirmButtonText: 'Ok'
+              }).then(function (result) {
+                if (_this1478.formaPago == "Otros medios Pago" || _this1478.formaPago == "Abonos" || _this1478.formaPago == "Crédito Aliado") _this1478.router.navigate(['/recibo-caja'], {
+                  queryParams: {
+                    id: _this1478.factura.documento_n,
+                    tipo: 1
+                  }
+                });else window.location.reload();
+              });
+            }, function (err) {});
+          }, function (err) {
+            logApiVeronica.objetoResponse = JSON.stringify(err);
+            logApiVeronica.claveAcceso = "";
+            logApiVeronica.resultado = "NOK";
+
+            _this1478._logApiVeronicaService.newLog(logApiVeronica).subscribe(function (res) {
+              _this1478.mostrarLoading = false;
+              sweetalert2__WEBPACK_IMPORTED_MODULE_9___default.a.fire({
+                title: 'Error',
+                text: 'Error al establecer coneccion con el SRI',
+                icon: 'error',
+                confirmButtonText: 'Ok'
+              }).then(function (result) {
+                if (_this1478.formaPago == "Otros medios Pago" || _this1478.formaPago == "Abonos" || _this1478.formaPago == "Crédito Aliado") _this1478.router.navigate(['/recibo-caja'], {
+                  queryParams: {
+                    id: _this1478.factura.documento_n,
+                    tipo: 1
+                  }
+                });else window.location.reload();
+              });
+            }, function (err) {});
+          });
         }
       }, {
         key: "guardarNotaVenta",
@@ -190534,15 +190544,15 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         // private URLFACTURACIONMANUAL = "https://api-sbox.veronica.ec/api/v2.0/comprobantes";   //INTEGRACION MANUAL SANDBOX
         //******************PRODUCCION VERONICA************ */
 
-        this.APIKEY = "dwRgAygAHxtiSPPDhIup"; //PRODUCCION
+        this.APIKEY = "vk_ef7784c00f964f90_4WDekdT6ABnDteAB9K_aws2390XR5E9oRHNz-KbJ2YQ"; //PRODUCCION
 
-        this.URLSECUENCIAL = "https://api.veronica.ec/api/v1.0/empresas"; //PRODUCCION
+        this.URLSECUENCIAL = "https://api-prod.veronica.ec/api/v1.0/empresas"; //PRODUCCION
 
-        this.URLFACTURACION = "https://api.veronica.ec/api/v2.0/sri"; //INTEGRACION DIRECTA PRODUCCION
+        this.URLFACTURACION = "https://api-prod.veronica.ec/api/v2.0/sri"; //INTEGRACION DIRECTA PRODUCCION
 
-        this.URLFACTURACIONMANUAL = "https://api.veronica.ec/api/v2.0/comprobantes"; //INTEGRACION MANUAL PRODUCCION
+        this.URLFACTURACIONMANUAL = "https://api-prod.veronica.ec/api/v2.0/comprobantes"; //INTEGRACION MANUAL PRODUCCION
 
-        this.URLCONSULTACOMPROBANTES = "https://api.veronica.ec/api/v1.0/comprobantes"; //CONSULTA DE FACTURAS EMITIDAS PRODUCCION
+        this.URLCONSULTACOMPROBANTES = "https://api-prod.veronica.ec/api/v1.0/comprobantes"; //CONSULTA DE FACTURAS EMITIDAS PRODUCCION
       }
 
       _createClass(ApiVeronicaService, [{
@@ -203105,8 +203115,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         measurementId: "G-338L2LR9XQ"
       },
       services: {
-        urlServices: "http://143.198.60.33:3000" //NUEVO SERVIDOR PRUEBAS
-        //urlServices : "http://104.131.82.174:3000"   //SERVIDOR PRODUCCIÓN
+        //urlServices : "http://143.198.60.33:3000"   //NUEVO SERVIDOR PRUEBAS
+        urlServices: "http://104.131.82.174:3000" //SERVIDOR PRODUCCIÓN
         //urlServices : "http://localhost:3000"   //LOCAL
 
       }
