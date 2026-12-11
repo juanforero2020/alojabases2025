@@ -156,8 +156,8 @@ export class NominasService {
     return this.http.put(`${this.URL}/reglas-pago/${id}`, regla);
   }
 
-  autorizarReglaPago(id: string) {
-    return this.http.put(`${this.URL}/reglas-pago/${id}/autorizar`, {});
+  autorizarReglaPago(id: string, payload: { usuario?: string; sucursal?: string } = {}) {
+    return this.http.put(`${this.URL}/reglas-pago/${id}/autorizar`, payload);
   }
 
   extenderEventosReglaPago(
@@ -312,6 +312,25 @@ export class NominasService {
   /** Elimina un pago ejecutado: sus transacciones financieras y el evento. */
   eliminarPagoEjecutado(id: string, payload: { usuario: string; esAdministrador: boolean }) {
     return this.http.put<any>(`${this.URL}/eventos-programados/${id}/eliminar-pago`, payload);
+  }
+
+  /** Descuentos y cuotas de un pago de nómina con su estado de registro en caja (ANTICIPOS_NOMINAS_BALANCE). */
+  descuentosEvento(id: string) {
+    return this.http.get<any>(`${this.URL}/eventos-programados/${id}/descuentos`);
+  }
+
+  aplicarDescuentoEvento(
+    id: string,
+    payload: { clave: string; usuario: string; sucursal?: string; fechaContable?: string }
+  ) {
+    return this.http.post<any>(`${this.URL}/eventos-programados/${id}/descuentos/aplicar`, payload);
+  }
+
+  revertirDescuentoEvento(id: string, aplicadoId: string, payload: { usuario: string }) {
+    return this.http.put<any>(
+      `${this.URL}/eventos-programados/${id}/descuentos/${aplicadoId}/revertir`,
+      payload
+    );
   }
 
   anularEventoProgramado(id: string, notas?: string) {

@@ -383,6 +383,14 @@
           Pagar
         </button>
         <button
+          class="btn btn-sm btn-outline-primary mb-1 d-block"
+          *ngIf="puedeGestionarDescuentos(d.data)"
+          title="Registrar en caja los descuentos y cuotas de préstamo antes del pago"
+          (click)="gestionarDescuentosEvento(d.data)"
+        >
+          <i class="fa fa-balance-scale"></i> Descuentos
+        </button>
+        <button
           class="btn btn-sm btn-danger mb-1 d-block"
           *ngIf="puedeAnularEvento(d.data)"
           (click)="anularEventoProgramado(d.data)"

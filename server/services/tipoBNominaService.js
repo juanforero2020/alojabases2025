@@ -45,6 +45,7 @@ const { crearComprobantePagoNomina } = require("../utils/comprobantePagoNomina")
 const ComprobantePago = require("../models/comprobantePago");
 const { resolverFechaContable } = require("../utils/fechaContableNomina");
 const CajaMenor = require("../models/cajaMenor");
+const balanceNomina = require("./balanceNominaService");
 
 /**
  * El pago ya quedó registrado en finanzas: si el comprobante falla no se revierte
@@ -571,6 +572,9 @@ async function ejecutarEventoProgramado(eventoId, opciones = {}) {
     lineasDescuento.reduce((s, l) => s + (Number(l.monto) || 0), 0)
   );
   const separarDescuentos = pagoCompletaCuota && montoDescuento > 0.009;
+  // Nómina (tipo A): los descuentos/cuotas se registran en caja en el acto con su
+  // espejo en ANTICIPOS_NOMINAS_BALANCE; al pagar sale solo el neto.
+  const modeloBalance = separarDescuentos && usaBalanceoTiempoReal(evento, regla);
 
   const montoBruto = redondear2(
     evento.montoBruto != null && Number(evento.montoBruto) > 0
@@ -586,7 +590,9 @@ async function ejecutarEventoProgramado(eventoId, opciones = {}) {
     throw new Error("Indique un monto mayor a cero");
   }
 
-  const valorSalida = separarDescuentos
+  const valorSalida = modeloBalance
+    ? montoPagar
+    : separarDescuentos
     ? redondear2(montoBruto - montoYaPagado)
     : montoPagar;
 
@@ -678,9 +684,23 @@ async function ejecutarEventoProgramado(eventoId, opciones = {}) {
     await tx.save();
   }
 
-  const transaccionesDescuento = separarDescuentos
-    ? await registrarTransaccionesDescuento(baseTx, lineasDescuento, cuenta, evento)
-    : [];
+  let transaccionesDescuento = [];
+  let balanceAlPagar = null;
+  if (modeloBalance) {
+    try {
+      balanceAlPagar = await registrarDescuentosAlPagar(evento, lineasDescuento, {
+        usuario: opciones.usuario,
+        sucursal: baseTx.sucursal,
+        fechaContable: fechaContableTx,
+        transaccionPagoId: tx ? tx._id : undefined,
+      });
+    } catch (e) {
+      if (tx) await TransaccionFinanciera.deleteOne({ _id: tx._id }).catch(() => null);
+      throw e;
+    }
+  } else if (separarDescuentos) {
+    transaccionesDescuento = await registrarTransaccionesDescuento(baseTx, lineasDescuento, cuenta, evento);
+  }
   const txReferencia = tx || transaccionesDescuento[0] || null;
 
   let pagoFactura = null;
@@ -707,6 +727,7 @@ async function ejecutarEventoProgramado(eventoId, opciones = {}) {
     regla,
     transaccion: tx,
     transaccionesDescuento,
+    deducciones: balanceAlPagar ? balanceAlPagar.detalle : undefined,
     montoPagado: montoPagar,
     concepto:
       tipoPagoComprobante === "D"
@@ -743,7 +764,16 @@ async function ejecutarEventoProgramado(eventoId, opciones = {}) {
   }
   await evento.save();
 
-  if (separarDescuentos) {
+  if (modeloBalance) {
+    // Abonos: cuotas registradas ahora y anticipos (que no generan caja).
+    for (const ab of balanceAlPagar.abonos) {
+      // eslint-disable-next-line no-await-in-loop
+      await registrarAbonosPrestamo(evento, [{ ...ab.linea, monto: ab.monto }], {
+        usuario: opciones.usuario || "",
+        transaccionId: ab.transaccionId,
+      });
+    }
+  } else if (separarDescuentos) {
     const lineasPrestamo = lineasDescuento.filter((l) => {
       if (l.tipoTransaccion === "DESCUENTO_PRESTAMO_NOMINA") return true;
       const tx = (l.transaccionNomina || "").toLowerCase();
@@ -825,6 +855,11 @@ async function transaccionesDelPagoEjecutado(evento) {
     if (p.transaccionFinancieraId) ids.add(String(p.transaccionFinancieraId));
   });
   if (evento.transaccionFinancieraId) ids.add(String(evento.transaccionFinancieraId));
+  // Descuentos y cuotas registrados en caja (par Ingreso + espejo ANTICIPOS_NOMINAS_BALANCE).
+  (evento.descuentosAplicados || []).forEach((a) => {
+    if (a.transaccionIngresoId) ids.add(String(a.transaccionIngresoId));
+    if (a.transaccionEspejoId) ids.add(String(a.transaccionEspejoId));
+  });
 
   const principales = ids.size
     ? await TransaccionFinanciera.find({ _id: { $in: [...ids] } })
@@ -1141,6 +1176,361 @@ async function registrarTransaccionesDescuento(baseTx, lineas, cuentaPago, event
   return creadas;
 }
 
+// ===================== Balanceo en tiempo real (ANTICIPOS_NOMINAS_BALANCE) =====================
+
+/** Identificador estable de una línea de descuento dentro de un pago. */
+function claveLineaDescuento(linea) {
+  if (linea.reglaCId) return `C:${linea.reglaCId}`;
+  if (linea.reglaDescuentoId) return `D:${linea.reglaDescuentoId}`;
+  return "G";
+}
+
+/** Descuento (multa, seguridad social...) | Prestamo (cuota) | Anticipo. */
+function tipoLineaDescuento(linea) {
+  if (linea.tipoTransaccion === "DESCUENTO_PRESTAMO_NOMINA" || linea.reglaDescuentoId) {
+    return linea.conceptoDescuento === "Anticipo" ? "Anticipo" : "Prestamo";
+  }
+  return "Descuento";
+}
+
+/**
+ * Líneas que solo se registran en caja al pagar la nómina (no antes):
+ * - Anticipos: ya salieron de caja al entregarse.
+ * - Seguridad social (1.3.3 Nominas_Seguridad Social): el descuento solo procede al pagar.
+ */
+function motivoSoloAlPagar(linea, tipo) {
+  if (tipo === "Anticipo") {
+    return "Los anticipos ya salieron de caja al entregarse: se descuentan del sueldo al pagar la nómina";
+  }
+  if (linea && linea.subCuenta === SUBCUENTAS_NOMINA.SEGURIDAD_SOCIAL) {
+    return "El descuento de seguridad social se registra en caja solo al pagar la nómina";
+  }
+  return null;
+}
+
+function montoAplicadoClave(evento, clave) {
+  return redondear2(
+    (evento.descuentosAplicados || [])
+      .filter((a) => a.clave === clave)
+      .reduce((s, a) => s + (Number(a.monto) || 0), 0)
+  );
+}
+
+/** Solo los pagos de nómina (tipo A) usan el balanceo en tiempo real. */
+function usaBalanceoTiempoReal(evento, regla) {
+  return (evento.tipoRegla || (regla && regla.tipoRegla)) === "A";
+}
+
+function notasDescuentoBalance(evento, linea, tipo) {
+  return textoNotas(
+    `${tipo === "Prestamo" ? "Cuota préstamo" : "Descuento nómina"} — ${evento.nombreBeneficiario || ""}`,
+    linea.etiqueta,
+    `Pago ${evento.transaccionNomina || "nómina"} cuota ${evento.numeroCuota}/${evento.totalCuotas}`,
+    linea.notas
+  );
+}
+
+/**
+ * Registra en caja el par (Ingreso + espejo) de una línea y lo guarda en el evento
+ * (sin guardar el evento: lo hace quien llama).
+ */
+async function registrarParLinea(evento, linea, monto, opciones = {}) {
+  const tipo = tipoLineaDescuento(linea);
+  const subCuentaIng =
+    linea.subCuenta ||
+    subCuentaDescuentoNomina(linea.transaccionNomina, undefined, evento.transaccionNomina) ||
+    SUB_CUENTA_DESCUENTO;
+  const cuentaIng = await resolverCuentaDesdeSubCuenta(subCuentaIng);
+  const fechaContable = resolverFechaContable({
+    fechaElegida: opciones.fechaContable,
+    regla: null,
+    porDefecto: new Date(),
+  });
+  const par = await balanceNomina.registrarParBalance({
+    base: {
+      fecha: new Date(),
+      fechaContable,
+      sucursal: opciones.sucursal || "matriz",
+      nombre: evento.nombreBeneficiario,
+      cedula: evento.cedulaBeneficiario,
+      centroCosto: linea.centroCosto || evento.centroCosto,
+      usuario: opciones.usuario || "",
+    },
+    ingreso: {
+      valor: monto,
+      cuenta: cuentaIng.cuenta,
+      tipoCuenta: esSubCuentaPrestamoNomina(subCuentaIng) ? "Ingresos" : cuentaIng.tipoCuenta || "Ingresos",
+      subCuenta: subCuentaIng,
+      tipoTransaccion: linea.tipoTransaccion || TIPO_TRANSACCION_DESCUENTO,
+      referenciaPrestamo: linea.reglaDescuentoId ? String(linea.reglaDescuentoId) : undefined,
+    },
+    tipoDocumento: tipo === "Prestamo" ? "Cuota préstamo" : "Descuento nómina",
+    notas: notasDescuentoBalance(evento, linea, tipo),
+  });
+  const aplicado = {
+    clave: claveLineaDescuento(linea),
+    tipo,
+    etiqueta: linea.etiqueta || "",
+    monto,
+    documento: par.codigo,
+    reglaDescuentoId: linea.reglaDescuentoId || linea.reglaCId || undefined,
+    transaccionIngresoId: par.ingreso._id,
+    transaccionEspejoId: par.espejo._id,
+    fecha: new Date(),
+    fechaContable,
+    aplicadoPor: opciones.usuario || "",
+    alPagar: !!opciones.alPagar,
+  };
+  evento.descuentosAplicados = evento.descuentosAplicados || [];
+  evento.descuentosAplicados.push(aplicado);
+  return { aplicado, par };
+}
+
+/** Deshace en el préstamo el abono que hizo una transacción (cuota cobrada en el acto). */
+async function revertirAbonoPorTransaccion(reglaDId, transaccionId, evento, opciones = {}) {
+  if (!reglaDId || !transaccionId) return null;
+  const reglaD = await ReglaPagoNomina.findById(reglaDId);
+  if (!reglaD) return null;
+  const abonos = (reglaD.abonosPrestamo || []).filter(
+    (a) => String(a.transaccionFinancieraId) === String(transaccionId)
+  );
+  const monto = redondear2(abonos.reduce((s, a) => s + (Number(a.monto) || 0), 0));
+  if (!(monto > 0.009)) return null;
+  const saldoAntes = redondear2(Number(reglaD.saldoPendientePrestamo) || 0);
+  reglaD.saldoPendientePrestamo = redondear2(saldoAntes + monto);
+  reglaD.abonosPrestamo = (reglaD.abonosPrestamo || []).filter(
+    (a) => String(a.transaccionFinancieraId) !== String(transaccionId)
+  );
+  if (reglaD.estadoRegla === "Finalizada" && reglaD.saldoPendientePrestamo > 0.009) {
+    reglaD.estadoRegla = "Autorizada";
+  }
+  await reglaD.save();
+  const { registrarBitacoraPrestamo } = require("../utils/bitacoraPrestamoNomina");
+  await registrarBitacoraPrestamo({
+    regla: reglaD,
+    tipoMovimiento: "Reverso descuento nomina",
+    monto,
+    saldoAntes,
+    saldoDespues: reglaD.saldoPendientePrestamo,
+    eventoPagoId: evento._id,
+    ejecutadoPor: opciones.usuario || "",
+    notas: opciones.notas || "Cuota cobrada revertida",
+  });
+  return { codigo: reglaD.codigoPrestamo || String(reglaD._id), monto, saldo: reglaD.saldoPendientePrestamo };
+}
+
+/** Líneas de descuento de un pago con su estado (registrada en caja o pendiente). */
+async function lineasDescuentoConEstado(eventoId) {
+  const evento = await EventoPagoProgramado.findById(eventoId);
+  if (!evento) throw new Error("Evento programado no encontrado");
+  const regla = await ReglaPagoNomina.findById(evento.reglaPagoId);
+  const variable = esEventoMontoVariable(evento, regla);
+  const abierto = ["Pendiente", "Parcial"].includes(evento.estado);
+  const lineas = abierto && !variable ? await obtenerLineasDescuentoEvento(evento, regla) : [];
+  const vistos = new Set();
+  const resultado = lineas.map((l) => {
+    const clave = claveLineaDescuento(l);
+    vistos.add(clave);
+    const tipo = tipoLineaDescuento(l);
+    const aplicados = (evento.descuentosAplicados || []).filter((a) => a.clave === clave);
+    const montoAplicado = redondear2(aplicados.reduce((s, a) => s + (Number(a.monto) || 0), 0));
+    const pendiente = redondear2(Math.max(0, (Number(l.monto) || 0) - montoAplicado));
+    const soloAlPagar = motivoSoloAlPagar(l, tipo);
+    return {
+      clave,
+      tipo,
+      etiqueta: l.etiqueta || "Descuento",
+      subCuenta: l.subCuenta || "",
+      monto: redondear2(l.monto),
+      montoAplicado,
+      pendiente,
+      aplicados,
+      soloAlPagar,
+      // Anticipos y seguridad social: solo se registran al pagar.
+      puedeAplicar: abierto && !soloAlPagar && pendiente > 0.009,
+    };
+  });
+  // Registrados que ya no figuran como línea (p. ej. la regla cambió): se muestran igual.
+  (evento.descuentosAplicados || []).forEach((a) => {
+    if (vistos.has(a.clave)) return;
+    vistos.add(a.clave);
+    const aplicados = evento.descuentosAplicados.filter((x) => x.clave === a.clave);
+    resultado.push({
+      clave: a.clave,
+      tipo: a.tipo,
+      etiqueta: a.etiqueta,
+      monto: redondear2(aplicados.reduce((s, x) => s + (Number(x.monto) || 0), 0)),
+      montoAplicado: redondear2(aplicados.reduce((s, x) => s + (Number(x.monto) || 0), 0)),
+      pendiente: 0,
+      aplicados,
+      puedeAplicar: false,
+    });
+  });
+  return {
+    eventoId: String(evento._id),
+    estado: evento.estado,
+    montoBruto: redondear2(evento.montoBruto != null ? evento.montoBruto : Number(evento.monto) || 0),
+    netoAPagar: redondear2(Number(evento.monto) || 0),
+    variable,
+    usaBalanceo: usaBalanceoTiempoReal(evento, regla),
+    lineas: resultado,
+  };
+}
+
+/**
+ * Registra en el acto un descuento o una cuota de préstamo de un pago de nómina
+ * pendiente: Ingreso + Egreso espejo (ANT-XXXX). La cuota además abona el préstamo.
+ */
+async function aplicarDescuentoEvento(eventoId, clave, opciones = {}) {
+  const evento = await EventoPagoProgramado.findById(eventoId);
+  if (!evento) throw new Error("Evento programado no encontrado");
+  if (!["Pendiente", "Parcial"].includes(evento.estado)) {
+    throw new Error("Solo se pueden registrar descuentos de pagos pendientes");
+  }
+  const regla = await ReglaPagoNomina.findById(evento.reglaPagoId);
+  if (!usaBalanceoTiempoReal(evento, regla)) {
+    throw new Error("El registro en el acto aplica solo a pagos de nómina (tipo A)");
+  }
+  if (esEventoMontoVariable(evento, regla)) {
+    throw new Error("En pagos dominicales los descuentos se registran al liquidar el domingo");
+  }
+  const lineas = await obtenerLineasDescuentoEvento(evento, regla);
+  const linea = lineas.find((l) => claveLineaDescuento(l) === clave);
+  if (!linea) throw new Error("El descuento ya no existe en este pago");
+  const tipo = tipoLineaDescuento(linea);
+  const soloAlPagar = motivoSoloAlPagar(linea, tipo);
+  if (soloAlPagar) throw new Error(soloAlPagar);
+  const yaAplicado = montoAplicadoClave(evento, clave);
+  const monto = redondear2((Number(linea.monto) || 0) - yaAplicado);
+  if (!(monto > 0.009)) throw new Error("Este descuento ya está registrado en caja");
+
+  // Tope: lo registrado no puede superar el sueldo de este pago.
+  const bruto = redondear2(
+    evento.montoBruto != null && Number(evento.montoBruto) > 0
+      ? evento.montoBruto
+      : (Number(evento.monto) || 0) + (Number(evento.montoDescuento) || 0)
+  );
+  const totalAplicado = redondear2(
+    (evento.descuentosAplicados || []).reduce((s, a) => s + (Number(a.monto) || 0), 0)
+  );
+  if (bruto > 0.009 && totalAplicado + monto > bruto + 0.01) {
+    throw new Error(
+      `Las deducciones de esta semana (${(totalAplicado + monto).toFixed(2)}) superarían el sueldo (${bruto.toFixed(2)})`
+    );
+  }
+
+  const { aplicado } = await registrarParLinea(evento, linea, monto, opciones);
+  try {
+    await evento.save();
+    if (tipo === "Prestamo") {
+      await registrarAbonosPrestamo(evento, [{ ...linea, monto }], {
+        usuario: opciones.usuario || "",
+        transaccionId: aplicado.transaccionIngresoId,
+      });
+    }
+  } catch (e) {
+    // Todo o nada: si falla el abono, se quita el registro y las transacciones.
+    await balanceNomina.eliminarParBalance(aplicado);
+    await EventoPagoProgramado.updateOne(
+      { _id: evento._id },
+      { $pull: { descuentosAplicados: { transaccionIngresoId: aplicado.transaccionIngresoId } } }
+    );
+    if (tipo === "Prestamo") {
+      await revertirAbonoPorTransaccion(linea.reglaDescuentoId, aplicado.transaccionIngresoId, evento, opciones).catch(() => null);
+    }
+    throw e;
+  }
+  return { aplicado, documento: aplicado.documento, monto, tipo };
+}
+
+/** Deshace un descuento registrado en el acto (antes de pagar la nómina). */
+async function revertirDescuentoEvento(eventoId, aplicadoId, opciones = {}) {
+  const evento = await EventoPagoProgramado.findById(eventoId);
+  if (!evento) throw new Error("Evento programado no encontrado");
+  if (!["Pendiente", "Parcial"].includes(evento.estado)) {
+    throw new Error("El pago ya fue ejecutado: use Eliminar pago");
+  }
+  const aplicado = (evento.descuentosAplicados || []).find((a) => String(a._id) === String(aplicadoId));
+  if (!aplicado) throw new Error("Registro no encontrado");
+
+  const tx = await TransaccionFinanciera.findById(aplicado.transaccionIngresoId).lean();
+  if (tx && tx.fecha) {
+    const { inicio, fin } = rangoDiaEcuador(tx.fecha);
+    const cerrada = await CajaMenor.findOne({
+      fecha: { $gte: inicio.toISOString(), $lt: fin.toISOString() },
+      sucursal: tx.sucursal || "matriz",
+      estado: "Cerrada",
+    }).lean();
+    if (cerrada) {
+      throw new Error(`La caja menor del ${formatoFechaCalendario(inicio)} está cerrada: ábrala antes de revertir`);
+    }
+  }
+
+  let prestamo = null;
+  if (aplicado.tipo === "Prestamo") {
+    prestamo = await revertirAbonoPorTransaccion(aplicado.reglaDescuentoId, aplicado.transaccionIngresoId, evento, {
+      usuario: opciones.usuario,
+      notas: `Cuota ${aplicado.documento} revertida antes del pago`,
+    });
+  }
+  await balanceNomina.eliminarParBalance(aplicado);
+  evento.descuentosAplicados = evento.descuentosAplicados.filter((a) => String(a._id) !== String(aplicadoId));
+  await evento.save();
+  if (prestamo && evento.cedulaBeneficiario) {
+    const { recalcularPrestamosBeneficiario } = require("../utils/proyeccionPagosTipoD");
+    await recalcularPrestamosBeneficiario(evento.cedulaBeneficiario);
+  }
+  return { documento: aplicado.documento, monto: aplicado.monto, prestamo };
+}
+
+/**
+ * Al pagar la nómina (modelo nuevo): registra en caja lo que aún no se registró
+ * (descuentos y cuotas, con su espejo) y devuelve el detalle de deducciones y las
+ * líneas que deben abonar préstamos/anticipos. Los anticipos no generan caja.
+ */
+async function registrarDescuentosAlPagar(evento, lineas, opciones = {}) {
+  const detalle = [];
+  const abonos = []; // { linea, monto, transaccionId }
+  const creados = [];
+  try {
+    for (const linea of lineas || []) {
+      const monto = redondear2(linea.monto);
+      if (!(monto > 0.009)) continue;
+      const clave = claveLineaDescuento(linea);
+      const tipo = tipoLineaDescuento(linea);
+      if (tipo === "Anticipo") {
+        detalle.push({ etiqueta: linea.etiqueta, monto, documento: "", tipo });
+        abonos.push({ linea, monto, transaccionId: opciones.transaccionPagoId });
+        continue;
+      }
+      const yaAplicado = montoAplicadoClave(evento, clave);
+      (evento.descuentosAplicados || [])
+        .filter((a) => a.clave === clave)
+        .forEach((a) => detalle.push({ etiqueta: a.etiqueta || linea.etiqueta, monto: redondear2(a.monto), documento: a.documento, tipo }));
+      const pendiente = redondear2(monto - yaAplicado);
+      if (pendiente > 0.009) {
+        // eslint-disable-next-line no-await-in-loop
+        const { aplicado } = await registrarParLinea(evento, linea, pendiente, { ...opciones, alPagar: true });
+        creados.push(aplicado);
+        detalle.push({ etiqueta: linea.etiqueta, monto: pendiente, documento: aplicado.documento, tipo });
+        if (tipo === "Prestamo") {
+          abonos.push({ linea, monto: pendiente, transaccionId: aplicado.transaccionIngresoId });
+        }
+      }
+    }
+  } catch (e) {
+    for (const a of creados) {
+      // eslint-disable-next-line no-await-in-loop
+      await balanceNomina.eliminarParBalance(a).catch(() => null);
+    }
+    evento.descuentosAplicados = (evento.descuentosAplicados || []).filter(
+      (a) => !creados.some((c) => String(c.transaccionIngresoId) === String(a.transaccionIngresoId))
+    );
+    throw e;
+  }
+  return { detalle, abonos, creados };
+}
+
 async function obtenerLineasDescuentoEvento(evento, reglaA) {
   if (evento.tipoRegla === "D" || reglaA?.tipoRegla === "D") {
     return [];
@@ -1178,6 +1568,7 @@ async function obtenerLineasDescuentoEvento(evento, reglaA) {
         monto: redondear2(monto),
         centroCosto: (reglaC.centroCosto || "").trim() || undefined,
         notas: String(reglaC.notas || "").trim() || undefined,
+        reglaCId: reglaC._id,
       });
     }
   }
@@ -1194,6 +1585,7 @@ async function obtenerLineasDescuentoEvento(evento, reglaA) {
       centroCosto: linea.centroCosto,
       notas: linea.notas,
       reglaDescuentoId: linea.reglaDescuentoId,
+      conceptoDescuento: linea.conceptoDescuento,
       tipoTransaccion: "DESCUENTO_PRESTAMO_NOMINA",
     });
   }
@@ -1593,8 +1985,14 @@ async function cerrarPagosCubiertosPorDescuentos(cedula, opciones = {}) {
         );
       });
       const usuario = opciones.usuario || "Sistema";
-      const nota =
-        "Cerrado automáticamente: los descuentos cubren el total del pago (neto $0). Sin transacciones financieras.";
+      // Nómina (tipo A): descuentos y cuotas se registran en caja con su espejo
+      // (efecto $0); los anticipos solo se descuentan.
+      const balance = usaBalanceoTiempoReal(evento, regla)
+        ? await registrarDescuentosAlPagar(evento, lineas, { usuario, alPagar: true })
+        : null;
+      const nota = balance
+        ? "Cerrado automáticamente: los descuentos cubren el total del pago (neto $0). Descuentos registrados en caja con su contrapartida en ANTICIPOS_NOMINAS_BALANCE."
+        : "Cerrado automáticamente: los descuentos cubren el total del pago (neto $0). Sin transacciones financieras.";
 
       // 1) Cerrar el pago (sin transacciones financieras).
       evento.pagosParciales = evento.pagosParciales || [];
@@ -1613,7 +2011,15 @@ async function cerrarPagosCubiertosPorDescuentos(cedula, opciones = {}) {
 
       // 2) Cancelar anticipos/préstamos descontados: saldo y bitácora del
       //    préstamo, sin transacción financiera asociada.
-      if (lineasPrestamo.length) {
+      if (balance) {
+        for (const ab of balance.abonos) {
+          // eslint-disable-next-line no-await-in-loop
+          await registrarAbonosPrestamo(evento, [{ ...ab.linea, monto: ab.monto }], {
+            usuario,
+            transaccionId: ab.transaccionId,
+          });
+        }
+      } else if (lineasPrestamo.length) {
         await registrarAbonosPrestamo(evento, lineasPrestamo, { usuario });
       }
       cerrados.push(evento._id);
@@ -1628,6 +2034,9 @@ async function cerrarPagosCubiertosPorDescuentos(cedula, opciones = {}) {
 }
 
 module.exports = {
+  lineasDescuentoConEstado,
+  aplicarDescuentoEvento,
+  revertirDescuentoEvento,
   cerrarPagosCubiertosPorDescuentos,
   normalizarReglaTipoB,
   validarReglaTipoB,

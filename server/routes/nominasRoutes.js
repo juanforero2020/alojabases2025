@@ -965,10 +965,21 @@ router.put("/reglas-pago/:id/autorizar", async (req, res) => {
         regla.asociarFacturaPendiente = false;
       }
       await regla.save();
+      // Valor único: se registra en caja en el acto (Ingreso + espejo ANT-XXXX).
+      let registroCaja = null;
+      try {
+        registroCaja = await tipoCNominaService.registrarDescuentoValorUnicoEnCaja(regla, {
+          usuario: req.body.usuario || regla.autorizadoPor || regla.creadoPor,
+          sucursal: req.body.sucursal,
+        });
+      } catch (e) {
+        registroCaja = { error: e.message };
+      }
       await tipoBNominaService.cerrarPagosCubiertosPorDescuentos(
         regla.cedulaBeneficiario
       );
       return res.json({
+        registroCaja,
         status: esExternoDesc
           ? porEventos
             ? "Regla tipo C autorizada — descuento aplicado al pago programado"
@@ -1034,7 +1045,39 @@ router.put("/reglas-pago/:id/autorizar", async (req, res) => {
       const esExterno =
         (regla.tipoBeneficiario || "").toString().trim().toLowerCase() ===
         "externo";
+      // Anticipo: el dinero se entrega al autorizarlo, así que el desembolso se paga
+      // en el acto y queda su egreso en transacciones financieras (caja menor).
+      let desembolsoAnticipo = null;
+      if (esAnticipo && !esExterno) {
+        const pendientes = await EventoPagoProgramado.find({
+          reglaPagoId: regla._id,
+          tipoRegla: "D",
+          estado: { $in: ["Pendiente", "Parcial"] },
+        }).sort({ fechaProgramada: 1 });
+        desembolsoAnticipo = { ejecutados: [], error: null };
+        for (const ev of pendientes) {
+          try {
+            // eslint-disable-next-line no-await-in-loop
+            const pago = await tipoBNominaService.ejecutarEventoProgramado(ev._id, {
+              usuario: req.body.usuario || regla.creadoPor || "",
+              sucursal: req.body.sucursal,
+              notas: req.body.notas,
+            });
+            desembolsoAnticipo.ejecutados.push({
+              eventoId: ev._id,
+              transaccionId: pago?.transaccion?._id,
+              valor: pago?.transaccion?.valor,
+              comprobante: pago?.comprobantePago?.numero || null,
+            });
+          } catch (e) {
+            // La regla queda autorizada; el desembolso sigue pendiente en Pagos programados.
+            desembolsoAnticipo.error = e.message;
+            break;
+          }
+        }
+      }
       return res.json({
+        desembolsoAnticipo,
         status: esAnticipo
           ? "Anticipo autorizado — desembolso programado y descuento en el próximo pago elegido"
           : esExterno
@@ -1479,6 +1522,39 @@ router.put("/eventos-programados/:id/eliminar-pago", async (req, res) => {
   }
 });
 
+// ---- Descuentos y cuotas registrados en caja en el acto (ANTICIPOS_NOMINAS_BALANCE) ----
+router.get("/eventos-programados/:id/descuentos", async (req, res) => {
+  try {
+    res.json(await tipoBNominaService.lineasDescuentoConEstado(req.params.id));
+  } catch (err) {
+    res.status(400).json({ mensaje: err.message });
+  }
+});
+
+router.post("/eventos-programados/:id/descuentos/aplicar", async (req, res) => {
+  try {
+    const resultado = await tipoBNominaService.aplicarDescuentoEvento(req.params.id, req.body.clave, {
+      usuario: req.body.usuario,
+      sucursal: req.body.sucursal,
+      fechaContable: req.body.fechaContable,
+    });
+    res.json({ status: "Descuento registrado en caja", data: resultado });
+  } catch (err) {
+    res.status(400).json({ mensaje: err.message });
+  }
+});
+
+router.put("/eventos-programados/:id/descuentos/:aplicadoId/revertir", async (req, res) => {
+  try {
+    const resultado = await tipoBNominaService.revertirDescuentoEvento(req.params.id, req.params.aplicadoId, {
+      usuario: req.body.usuario,
+    });
+    res.json({ status: "Descuento revertido", data: resultado });
+  } catch (err) {
+    res.status(400).json({ mensaje: err.message });
+  }
+});
+
 router.put("/eventos-programados/:id/anular", async (req, res) => {
   try {
     const evento = await EventoPagoProgramado.findById(req.params.id);
@@ -1493,6 +1569,12 @@ router.put("/eventos-programados/:id/anular", async (req, res) => {
     if (evento.estado === "Anulado" || evento.estado === "Cancelado") {
       return res.status(400).json({
         mensaje: "Este pago ya está anulado",
+      });
+    }
+    if ((evento.descuentosAplicados || []).length) {
+      return res.status(400).json({
+        mensaje:
+          "Este pago tiene descuentos o cuotas ya registrados en caja: reviértalos antes de anular",
       });
     }
     evento.estado = "Anulado";

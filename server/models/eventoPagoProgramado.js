@@ -22,6 +22,30 @@ const PagoParcialSchema = new Schema(
   { _id: true }
 );
 
+/**
+ * Descuento o cuota de préstamo de este pago ya registrado en caja "en el acto"
+ * (Ingreso + Egreso espejo en ANTICIPOS_NOMINAS_BALANCE). Al pagar la nómina
+ * estos ya no se vuelven a registrar: solo sale el neto.
+ */
+const DescuentoAplicadoSchema = new Schema(
+  {
+    clave: { type: String, required: true }, // "C:<reglaId>", "D:<reglaId>", "G"
+    tipo: { type: String, required: false }, // Descuento | Prestamo | Anticipo
+    etiqueta: { type: String, required: false },
+    monto: { type: Number, required: true },
+    documento: { type: String, required: false }, // ANT-0087
+    reglaDescuentoId: { type: Schema.Types.ObjectId, ref: "ReglaPagoNomina", required: false },
+    transaccionIngresoId: { type: Schema.Types.ObjectId, ref: "TransaccionesFinancieras", required: false },
+    transaccionEspejoId: { type: Schema.Types.ObjectId, ref: "TransaccionesFinancieras", required: false },
+    fecha: { type: Date, default: Date.now },
+    fechaContable: { type: Date, required: false },
+    aplicadoPor: { type: String, required: false },
+    // true = se registró al pagar la nómina (no antes).
+    alPagar: { type: Boolean, default: false },
+  },
+  { _id: true }
+);
+
 const EventoPagoProgramadoSchema = new Schema(
   {
     reglaPagoId: {
@@ -84,6 +108,7 @@ const EventoPagoProgramadoSchema = new Schema(
     /** Cuotas de préstamo movidas a otro pago al omitir; se usan para revertir. */
     prestamosMovidosOmision: { type: [Schema.Types.Mixed], default: [] },
     montoDescuentoPrestamo: { type: Number, default: 0 },
+    descuentosAplicados: { type: [DescuentoAplicadoSchema], default: undefined },
   },
   { timestamps: true }
 );

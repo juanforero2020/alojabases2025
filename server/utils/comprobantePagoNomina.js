@@ -95,8 +95,20 @@ async function crearComprobantePagoNomina(p) {
   }
 
   const valorEgreso = redondear2(transaccion ? transaccion.valor : 0);
-  const totalDescuentos = redondear2(descuentos.reduce((s, t) => s + (Number(t.valor) || 0), 0));
-  const neto = redondear2(p.montoPagado != null ? p.montoPagado : valorEgreso - totalDescuentos);
+  // Modelo de balanceo en tiempo real: el egreso ya es el neto y las deducciones
+  // (descuentos, cuotas y anticipos) vienen aparte con su documento ANT.
+  const deducciones = (p.deducciones || []).filter((d) => Number(d.monto) > 0.009);
+  const totalDescuentos = deducciones.length
+    ? redondear2(deducciones.reduce((s, d) => s + (Number(d.monto) || 0), 0))
+    : redondear2(descuentos.reduce((s, t) => s + (Number(t.valor) || 0), 0));
+  const neto = redondear2(
+    p.montoPagado != null
+      ? p.montoPagado
+      : deducciones.length
+      ? valorEgreso
+      : valorEgreso - totalDescuentos
+  );
+  const brutoMostrado = deducciones.length ? redondear2(neto + totalDescuentos) : valorEgreso;
   const base = transaccion || transacciones[0];
 
   const codigo = (regla && regla.codigoPrestamo) || evento.codigoPrestamo || "";
@@ -110,8 +122,13 @@ async function crearComprobantePagoNomina(p) {
     .filter(Boolean)
     .join(" - ");
 
+  const detalleDeducciones = deducciones.length
+    ? ` Deducciones: ${deducciones
+        .map((d) => `${d.documento ? d.documento + " " : ""}${d.etiqueta || d.tipo || "Descuento"} $${Number(d.monto).toFixed(2)}`)
+        .join("; ")}.`
+    : "";
   const detalleValores = totalDescuentos > 0.009
-    ? `Bruto: $${valorEgreso.toFixed(2)} - Descuentos: $${totalDescuentos.toFixed(2)} = Neto pagado: $${neto.toFixed(2)}.`
+    ? `Bruto: $${brutoMostrado.toFixed(2)} - Descuentos: $${totalDescuentos.toFixed(2)} = Neto pagado: $${neto.toFixed(2)}.${detalleDeducciones}`
     : `Valor pagado: $${neto.toFixed(2)}.`;
   const observaciones = [
     `${p.concepto || "Pago nómina"} (${evento.transaccionNomina || (regla && regla.transaccionNomina) || ""}).`,

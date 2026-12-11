@@ -1623,9 +1623,10 @@
         <button
           class="btn btn-block btn-success"
           (click)="autorizarRegla()"
-          [disabled]="!reglaSeleccionada?._id || descuentoTipoCInvalido || prestamoTipoDInvalido"
+          [disabled]="autorizandoRegla || !reglaSeleccionada?._id || descuentoTipoCInvalido || prestamoTipoDInvalido"
         >
-          Autorizar evento
+          <span *ngIf="autorizandoRegla" class="spinner-border spinner-border-sm mr-1" role="status" aria-hidden="true"></span>
+          {{ autorizandoRegla ? "Autorizando..." : "Autorizar evento" }}
         </button>
       </div>
       <div class="col-md-3 mb-2">

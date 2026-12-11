@@ -451,6 +451,22 @@ export interface EventoPagoProgramado {
   fechaOmitirDescuentoPrestamo?: Date | string;
   montoPrestamoOmitido?: number;
   montoDescuentoPrestamo?: number;
+  /** Descuentos/cuotas ya registrados en caja (Ingreso + Egreso espejo ANTICIPOS_NOMINAS_BALANCE). */
+  descuentosAplicados?: DescuentoAplicadoNomina[];
+}
+
+export interface DescuentoAplicadoNomina {
+  _id?: string;
+  clave: string;
+  tipo: string;
+  etiqueta?: string;
+  monto: number;
+  documento?: string;
+  transaccionIngresoId?: string;
+  transaccionEspejoId?: string;
+  fechaContable?: Date | string;
+  aplicadoPor?: string;
+  alPagar?: boolean;
 }
 
 /** Fila enriquecida para dx-data-grid (filtros y exportación Excel). */

@@ -594,18 +594,31 @@ function brutoDeEvento(evento, reglaPago) {
 }
 
 async function contextoDescuentosBeneficiario(cedula) {
-  const reglasD = await ReglaPagoNomina.find({
-    cedulaBeneficiario: cedula,
-    tipoRegla: "D",
-    estadoRegla: "Autorizada",
-  })
-    .sort({ fechaAutorizacion: 1, createdAt: 1 })
-    .lean();
-
   const eventos = await EventoPagoProgramado.find({
     cedulaBeneficiario: cedula,
     estado: { $in: ["Pendiente", "Parcial"] },
   }).sort({ fechaProgramada: 1, numeroCuota: 1 });
+
+  // Préstamos con cuotas ya cobradas en el acto en pagos pendientes: se incluyen
+  // aunque hayan quedado Finalizados, para mantener esa cuota en su pago.
+  const idsCobradosEnActo = [
+    ...new Set(
+      eventos
+        .flatMap((e) => e.descuentosAplicados || [])
+        .filter((a) => String(a.clave || "").startsWith("D:"))
+        .map((a) => String(a.clave).slice(2))
+    ),
+  ];
+  const reglasD = await ReglaPagoNomina.find({
+    cedulaBeneficiario: cedula,
+    tipoRegla: "D",
+    $or: [
+      { estadoRegla: "Autorizada" },
+      ...(idsCobradosEnActo.length ? [{ _id: { $in: idsCobradosEnActo } }] : []),
+    ],
+  })
+    .sort({ fechaAutorizacion: 1, createdAt: 1 })
+    .lean();
 
   const idsReglaPago = [
     ...new Set(eventos.map((e) => idStr(e.reglaPagoId)).filter(Boolean)),
@@ -636,6 +649,16 @@ async function contextoDescuentosBeneficiario(cedula) {
     eventosPorA,
     reglasCPorFuentes,
   };
+}
+
+/** Monto de la cuota de un préstamo ya cobrada en el acto dentro de un pago. */
+function montoCobradoEnActo(evento, reglaDId) {
+  const clave = `D:${idStr(reglaDId)}`;
+  return redondear2(
+    ((evento && evento.descuentosAplicados) || [])
+      .filter((a) => a.clave === clave)
+      .reduce((s, a) => s + (Number(a.monto) || 0), 0)
+  );
 }
 
 function asignarDescuentosDEnEventos(ctx) {
@@ -675,13 +698,32 @@ function asignarDescuentosDEnEventos(ctx) {
 
   for (const reglaD of reglasD) {
     let saldo = saldoActualPrestamo(reglaD);
-    if (saldo <= 0) continue;
     const notaD = String(reglaD.notas || "").trim();
 
     for (const evento of eventos) {
-      if (saldo <= 0.009) break;
       const info = porEvento.get(idStr(evento._id));
       if (!info) continue;
+      // Cuota ya cobrada en el acto en este pago (registrada en caja y abonada al
+      // préstamo): queda fija en este pago y no vuelve a consumir saldo.
+      const yaCobrado = montoCobradoEnActo(evento, reglaD._id);
+      if (yaCobrado > 0.009) {
+        const esAnt = esReglaAnticipo(reglaD);
+        info.descD = redondear2(info.descD + yaCobrado);
+        info.reglasDIds.push(reglaD._id);
+        info.lineasD.push({
+          reglaDescuentoId: reglaD._id,
+          transaccionNomina: reglaD.transaccionNomina || TRANSACCION_PRESTAMO,
+          conceptoDescuento: esAnt ? "Anticipo" : "Préstamo",
+          etiqueta: etiquetaPrestamo(reglaD, evento),
+          codigoPrestamo: (reglaD.codigoPrestamo || "").trim() || undefined,
+          monto: yaCobrado,
+          centroCosto: (reglaD.centroCosto || "").trim() || undefined,
+          notas: notaD || undefined,
+          subCuenta: subCuentaAbonoPrestamoNomina(),
+        });
+        continue;
+      }
+      if (saldo <= 0.009) continue;
       // "Quitar préstamo de esta semana" no aplica a anticipos.
       if (evento.omitirDescuentoPrestamo && !esReglaAnticipo(reglaD)) continue;
       if (!eventoDesdeFechaInicioCobro(reglaD, evento.fechaProgramada)) continue;

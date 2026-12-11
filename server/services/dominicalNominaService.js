@@ -1,6 +1,7 @@
 const Factura = require("../models/factura");
 const { resolverFechaContable } = require("../utils/fechaContableNomina");
 const NotasVenta = require("../models/notasVenta");
+const { registrarParBalance, eliminarParBalance } = require("./balanceNominaService");
 const Devoluciones = require("../models/devoluciones");
 const TablaMaestraSalarial = require("../models/tablaMaestraSalarial");
 const NominaConfigGlobal = require("../models/nominaConfigGlobal");
@@ -889,37 +890,54 @@ async function liquidarDominical(fecha, opciones = {}) {
       }
     }
 
+    // Cuotas de préstamo: par Ingreso + espejo en ANTICIPOS_NOMINAS_BALANCE (efecto
+    // en caja $0; el pago ya sale neto). Anticipos: ya salieron de caja al
+    // entregarse, solo se descuentan del sueldo (sin transacción).
     const transaccionesPrestamo = [];
+    const paresPrestamo = []; // { linea, par }
     if (montoDescPrestamo > 0.009) {
       const cuentaPrestamo = await resolverCuentaPrestamoDominical();
-      for (const linea of descPrestamo.lineas || []) {
-        const txPrestamo = await crearTransaccionFinanciera({
-          fecha: new Date(),
-          fechaContable: fechaContableItem,
-          sucursal: opciones.sucursal || "matriz",
-          cliente: item.nombre,
-          beneficiario: item.nombre,
-          cedula: item.cedula,
-          centroCosto: linea.centroCosto || item.centroCosto || "",
-          valor: linea.monto,
-          tipoPago: "Ingreso",
-          cuenta: cuentaPrestamo.cuenta,
-          tipoCuenta: cuentaPrestamo.tipoCuenta,
-          subCuenta: cuentaPrestamo.subCuenta,
-          tipoTransaccion: "DESCUENTO_PRESTAMO_NOMINA",
-          referenciaPrestamo: linea.reglaDescuentoId
-            ? String(linea.reglaDescuentoId)
-            : undefined,
-          notas: construirNotasPagoDominical(
-            item,
-            fechaDom,
-            linea.etiqueta || "Abono préstamo",
-            "Abono préstamo nómina"
-          ),
-          isContabilizada: true,
-          usuario: opciones.usuario || "",
-        });
-        transaccionesPrestamo.push(txPrestamo);
+      try {
+        for (const linea of descPrestamo.lineas || []) {
+          if (linea.conceptoDescuento === "Anticipo") continue;
+          const par = await registrarParBalance({
+            base: {
+              fecha: new Date(),
+              fechaContable: fechaContableItem,
+              sucursal: opciones.sucursal || "matriz",
+              nombre: item.nombre,
+              cedula: item.cedula,
+              centroCosto: linea.centroCosto || item.centroCosto || "",
+              usuario: opciones.usuario || "",
+            },
+            ingreso: {
+              valor: linea.monto,
+              cuenta: cuentaPrestamo.cuenta,
+              tipoCuenta: cuentaPrestamo.tipoCuenta,
+              subCuenta: cuentaPrestamo.subCuenta,
+              tipoTransaccion: "DESCUENTO_PRESTAMO_NOMINA",
+              referenciaPrestamo: linea.reglaDescuentoId ? String(linea.reglaDescuentoId) : undefined,
+            },
+            tipoDocumento: "Cuota préstamo",
+            notas: construirNotasPagoDominical(
+              item,
+              fechaDom,
+              linea.etiqueta || "Abono préstamo",
+              "Abono préstamo nómina"
+            ),
+          });
+          transaccionesPrestamo.push(par.ingreso);
+          paresPrestamo.push({ linea, par });
+        }
+      } catch (e) {
+        for (const { par } of paresPrestamo) {
+          await eliminarParBalance({
+            transaccionIngresoId: par.ingreso._id,
+            transaccionEspejoId: par.espejo._id,
+          }).catch(() => null);
+        }
+        if (txPago) await TransaccionFinanciera.deleteOne({ _id: txPago._id }).catch(() => null);
+        throw e;
       }
     }
 
@@ -960,11 +978,34 @@ async function liquidarDominical(fecha, opciones = {}) {
         montoDescuentoPrestamo: montoDescPrestamo,
       }
     );
+    if (eventoProgramado && paresPrestamo.length) {
+      eventoProgramado.descuentosAplicados = eventoProgramado.descuentosAplicados || [];
+      for (const { linea, par } of paresPrestamo) {
+        eventoProgramado.descuentosAplicados.push({
+          clave: linea.reglaDescuentoId ? `D:${linea.reglaDescuentoId}` : "G",
+          tipo: "Prestamo",
+          etiqueta: linea.etiqueta || "Cuota préstamo",
+          monto: Number(linea.monto) || 0,
+          documento: par.codigo,
+          reglaDescuentoId: linea.reglaDescuentoId || undefined,
+          transaccionIngresoId: par.ingreso._id,
+          transaccionEspejoId: par.espejo._id,
+          fecha: new Date(),
+          fechaContable: fechaContableItem,
+          aplicadoPor: opciones.usuario || "",
+          alPagar: true,
+        });
+      }
+      await eventoProgramado.save();
+    }
     if (eventoProgramado && montoDescPrestamo > 0.009) {
-      await registrarAbonosPrestamo(eventoProgramado, descPrestamo.lineas, {
-        usuario: opciones.usuario || "",
-        transaccionId: transaccionesPrestamo[0]?._id,
-      });
+      for (const linea of descPrestamo.lineas || []) {
+        const par = (paresPrestamo.find((x) => x.linea === linea) || {}).par;
+        await registrarAbonosPrestamo(eventoProgramado, [linea], {
+          usuario: opciones.usuario || "",
+          transaccionId: par ? par.ingreso._id : txPago?._id,
+        });
+      }
     }
     resultados.push({
       ...item,

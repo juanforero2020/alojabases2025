@@ -28,6 +28,7 @@ export class TransaccionesNominasComponent implements OnInit {
   mostrarLoading: boolean = false;
   valorNominas = 0;
   valorAnticipos = 0;
+  valorBalanceAnticipos = 0;
   valorPagosExtras = 0;
   valorComisiones = 0;
   valorDescuentos = 0;
@@ -126,6 +127,7 @@ export class TransaccionesNominasComponent implements OnInit {
 
   obtenerDatos(){
     this.valorAnticipos = 0;
+    this.valorBalanceAnticipos = 0;
     this.valorDescuentos = 0;
     this.valorPagosExtras = 0;
     this.valorComisiones = 0;
@@ -135,6 +137,9 @@ export class TransaccionesNominasComponent implements OnInit {
     this.listaTransacciones.forEach(element =>{
       if(element.subCuenta == "1.5.2 Nominas" || element.subCuenta == "1.7.1 Nominas" || element.subCuenta == "1.7.2 Nominas_Dominicales" || element.subCuenta == "1.7.3 Nominas_Complementarios"){
         this.valorNominas = element.valor + this.valorNominas;
+      }else if((element.subCuenta || "").toUpperCase() == "ANTICIPOS_NOMINAS_BALANCE"){
+        // Egreso espejo de descuentos/cuotas registrados en caja (compensa su Ingreso)
+        this.valorBalanceAnticipos = element.valor + this.valorBalanceAnticipos;
       }else if(element.subCuenta == "1.5.3 Anticipos nomina" || (element.subCuenta || "").toLowerCase().indexOf("anticipo") >= 0){
         this.valorAnticipos = element.valor + this.valorAnticipos;
       }else if(element.subCuenta == "1.5.7 Descuentos" || element.subCuenta == "1.7.4 Nominas - Descuentos" || element.subCuenta == "1.3.3 Nominas_Seguridad Social" || element.subCuenta == "1.3.4 Nominas_Descuentos" || element.subCuenta == "1.3.4 Arriendos_Descuentos"){
@@ -147,7 +152,7 @@ export class TransaccionesNominasComponent implements OnInit {
         this.valorPagoPrestamos = element.valor + this.valorPagoPrestamos;
       }
     })
-    this.resultado = this.valorNominas + this.valorAnticipos - this.valorPagoPrestamos - this.valorDescuentos + this.valorPagosExtras + this.valorComisiones;
+    this.resultado = this.valorNominas + this.valorAnticipos + this.valorBalanceAnticipos - this.valorPagoPrestamos - this.valorDescuentos + this.valorPagosExtras + this.valorComisiones;
   }
 
   onExporting (e) {

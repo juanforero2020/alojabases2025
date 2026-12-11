@@ -26,6 +26,9 @@ const SUBCUENTAS_NOMINA = {
   PRESTAMOS_INTERNOS: "2.1.0 Internos",
   PRESTAMOS_EXTERNOS: "2.2.1 Externos",
   ANTICIPOS: "1.5.3 Anticipos nomina",
+  // Egreso espejo (virtual) que balancea en caja menor cada descuento o cuota de
+  // préstamo registrado en el acto. No es una deducción del sueldo.
+  BALANCE: "ANTICIPOS_NOMINAS_BALANCE",
 };
 
 const CONCEPTOS_COMPLEMENTARIOS = [
@@ -95,6 +98,7 @@ const MAPA_CUENTA_POR_SUBCUENTA = {
 };
 
 const SUBCUENTAS_CONSULTA_NOMINAS = [
+  SUBCUENTAS_NOMINA.BALANCE,
   "1.5.2 Nominas",
   "1.5.3 Anticipos nomina",
   "1.5.4 Pagos extras",
@@ -189,9 +193,13 @@ function subCuentaAnticipoPorEvento(tipoBeneficiario, transaccionEvento) {
   )}`;
 }
 
+function esSubCuentaBalanceNomina(nombre) {
+  return normalizarTexto(nombre) === normalizarTexto(SUBCUENTAS_NOMINA.BALANCE);
+}
+
 function esSubCuentaAnticipoNomina(nombre) {
   const n = normalizarTexto(nombre);
-  return n.includes("anticipo");
+  return n.includes("anticipo") && !esSubCuentaBalanceNomina(nombre);
 }
 
 function subCuentaPrestamoNomina(tipoBeneficiario) {
@@ -305,5 +313,6 @@ module.exports = {
   subCuentaAnticipoPorEvento,
   esSubCuentaPrestamoNomina,
   esSubCuentaAnticipoNomina,
+  esSubCuentaBalanceNomina,
   esAnticipoNomina,
 };

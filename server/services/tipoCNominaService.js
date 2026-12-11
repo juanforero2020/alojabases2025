@@ -569,7 +569,38 @@ async function generarEventosProgramados(regla, opciones = {}) {
   };
 }
 
+/**
+ * Descuento de valor único (multa, daño, rotura...): se registra en caja en el
+ * acto al autorizar la regla — Ingreso en Nominas_Descuentos + espejo en
+ * ANTICIPOS_NOMINAS_BALANCE — en el pago de nómina donde quedó aplicado.
+ * Llamar DESPUÉS de guardar la regla como Autorizada.
+ */
+async function registrarDescuentoValorUnicoEnCaja(regla, opciones = {}) {
+  if (!regla || regla.tipoRegla !== "C") return null;
+  if ((regla.modalidadDescuento || "Valor unico") !== "Valor unico") return null;
+  if (esDescuentoExternoTipoC(regla)) return null;
+  const reglaA = await cargarReglaAsociada(regla);
+  if (!reglaA || reglaA.tipoRegla !== "A") return null;
+  const clave = `C:${regla._id}`;
+  const eventos = await EventoPagoProgramado.find({
+    reglaPagoId: reglaA._id,
+    estado: { $in: ["Pendiente", "Parcial"] },
+  })
+    .sort({ fechaProgramada: 1 })
+    .select("_id")
+    .lean();
+  for (const ev of eventos) {
+    const info = await tipoBNominaService.lineasDescuentoConEstado(ev._id);
+    const linea = (info.lineas || []).find((l) => l.clave === clave);
+    if (linea && linea.puedeAplicar) {
+      return tipoBNominaService.aplicarDescuentoEvento(ev._id, clave, opciones);
+    }
+  }
+  return null;
+}
+
 module.exports = {
+  registrarDescuentoValorUnicoEnCaja,
   normalizarReglaTipoC,
   validarReglaTipoC,
   validarCuotaDescuentoVsBruto,

@@ -915,6 +915,207 @@ export class NominasPagosProgramadosComponent implements OnInit {
     });
   }
 
+  /**
+   * Descuentos en tiempo real (ANTICIPOS_NOMINAS_BALANCE): en pagos de nómina (tipo A)
+   * pendientes, cada descuento o cuota de préstamo se registra en caja como
+   * Ingreso + Egreso espejo antes del pago. Los dominicales se registran al liquidar.
+   */
+  puedeGestionarDescuentos(ev: EventoPagoProgramado): boolean {
+    if (ev.tipoRegla !== "A" || this.esPagoDominical(ev)) return false;
+    if (ev.estado !== "Pendiente" && ev.estado !== "Parcial") return false;
+    const aplicados = (ev.descuentosAplicados || []).length;
+    if (!this.tieneDescuento(ev) && !aplicados) return false;
+    return this.esAdministrador || this.puedeEjecutarEvento(ev);
+  }
+
+  private escaparHtml(texto: any): string {
+    return String(texto == null ? "" : texto)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  gestionarDescuentosEvento(ev: EventoPagoProgramado) {
+    if (!ev._id) return;
+    this._nominasService.descuentosEvento(ev._id).subscribe(
+      (res: any) => this.mostrarDialogoDescuentos(ev, res || {}),
+      (err) => mostrarErrorNominaApi("Error", err, "No se pudieron cargar los descuentos")
+    );
+  }
+
+  private mostrarDialogoDescuentos(ev: EventoPagoProgramado, info: any) {
+    const m = (n: any) => `$${(Number(n) || 0).toFixed(2)}`;
+    const lineas: any[] = info.lineas || [];
+    const filas = lineas
+      .map((l, i) => {
+        const registrados = (l.aplicados || [])
+          .map(
+            (a: any) => `<div class="small text-success">
+                ✔ ${this.escaparHtml(a.documento)} · ${m(a.monto)}${a.alPagar ? " (al pagar)" : ""}
+                ${
+                  !a.alPagar
+                    ? `<button type="button" class="btn btn-link btn-sm text-danger p-0 ml-1"
+                        data-accion="revertir" data-aplicado="${this.escaparHtml(a._id)}"
+                        data-documento="${this.escaparHtml(a.documento)}">Revertir</button>`
+                    : ""
+                }
+              </div>`
+          )
+          .join("");
+        let estado = "";
+        if (l.tipo === "Anticipo") {
+          estado = `<span class="small text-muted">Anticipo: ya salió de caja al entregarse; se descuenta al pagar.</span>`;
+        } else if (l.soloAlPagar && l.pendiente > 0.009) {
+          estado = `<span class="small text-muted">Se registra en caja al pagar la nómina.</span>`;
+        } else if (l.pendiente > 0.009) {
+          estado = `<span class="small text-warning">Pendiente de registrar: ${m(l.pendiente)}</span>`;
+        }
+        const boton = l.puedeAplicar
+          ? `<button type="button" class="btn btn-sm btn-primary" data-accion="aplicar" data-indice="${i}">
+               ${l.tipo === "Prestamo" ? "Cobrar" : "Aplicar"}
+             </button>`
+          : "";
+        return `<tr>
+            <td class="text-left">${this.escaparHtml(l.etiqueta)}<br/>
+              <span class="badge badge-light">${this.escaparHtml(l.tipo)}</span></td>
+            <td class="text-right">${m(l.monto)}</td>
+            <td class="text-left">${registrados}${estado}</td>
+            <td>${boton}</td>
+          </tr>`;
+      })
+      .join("");
+
+    Swal.fire({
+      title: "Descuentos del pago",
+      width: 760,
+      html: `<div class="text-left mb-2">
+          <strong>${this.escaparHtml(ev.nombreBeneficiario)}</strong> ·
+          Cuota ${ev.numeroCuota}/${ev.totalCuotas}<br/>
+          Bruto: ${m(info.montoBruto)} · Neto a pagar: <strong>${m(info.netoAPagar)}</strong>
+        </div>
+        ${
+          lineas.length
+            ? `<table class="table table-sm table-bordered mb-2">
+                <thead><tr><th>Concepto</th><th>Monto</th><th>Registro en caja</th><th></th></tr></thead>
+                <tbody>${filas}</tbody>
+              </table>`
+            : `<p class="text-muted">Este pago no tiene descuentos.</p>`
+        }
+        <small class="text-muted d-block text-left">
+          Cada registro crea un Ingreso y un Egreso espejo en ANTICIPOS_NOMINAS_BALANCE (efecto neto $0 en caja).
+          Al pagar la nómina solo sale el neto; lo no registrado aquí se registra automáticamente al pagar.
+        </small>`,
+      showConfirmButton: false,
+      showCloseButton: true,
+      onOpen: (popup: HTMLElement) => {
+        popup.querySelectorAll("[data-accion]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const el = btn as HTMLElement;
+            Swal.close();
+            if (el.dataset.accion === "aplicar") {
+              this.confirmarAplicarDescuento(ev, lineas[Number(el.dataset.indice)]);
+            } else {
+              this.confirmarRevertirDescuento(ev, el.dataset.aplicado || "", el.dataset.documento || "");
+            }
+          });
+        });
+      },
+    });
+  }
+
+  private confirmarAplicarDescuento(ev: EventoPagoProgramado, linea: any) {
+    if (!linea || !ev._id) return;
+    const esCuota = linea.tipo === "Prestamo";
+    Swal.fire({
+      title: esCuota ? "Cobrar cuota de préstamo" : "Aplicar descuento",
+      html: `${this.escaparHtml(linea.etiqueta)} · <strong>$${(Number(linea.pendiente) || 0).toFixed(2)}</strong><br/>
+        <small class="text-muted">Se registrará un Ingreso y su Egreso espejo (ANT-XXXX) en ANTICIPOS_NOMINAS_BALANCE${
+          esCuota ? " y se abonará al préstamo" : ""
+        }.</small>
+        ${this.htmlCampoFechaContable(ev)}`,
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonText: esCuota ? "Cobrar" : "Aplicar",
+      cancelButtonText: "Volver",
+      preConfirm: () => this.leerFechaContableDialogo(),
+    }).then((result) => {
+      if (!result.value) {
+        this.gestionarDescuentosEvento(ev);
+        return;
+      }
+      this.mostrarCargando(
+        esCuota ? "Cobrando cuota..." : "Aplicando descuento...",
+        "Registrando el Ingreso y su Egreso espejo en caja. Por favor espere."
+      );
+      this._nominasService
+        .aplicarDescuentoEvento(ev._id as string, {
+          clave: linea.clave,
+          usuario: this.usuarioNombre,
+          fechaContable: result.value as string,
+        })
+        .subscribe(
+          (res: any) => {
+            const d = res?.data || {};
+            Swal.fire(
+              "Registrado en caja",
+              `${this.escaparHtml(d.documento)} por $${(Number(d.monto) || 0).toFixed(2)}.`,
+              "success"
+            ).then(() => this.gestionarDescuentosEvento(ev));
+            this.cargarEventosProgramados();
+          },
+          (err) => {
+            Swal.close();
+            mostrarErrorNominaApi("Error", err, "No se pudo registrar el descuento");
+          }
+        );
+    });
+  }
+
+  /** Ventana de espera (no se puede cerrar) mientras el servidor procesa la acción. */
+  private mostrarCargando(titulo: string, texto: string) {
+    Swal.fire({
+      title: titulo,
+      html: texto,
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      showConfirmButton: false,
+      onBeforeOpen: () => Swal.showLoading(),
+    });
+  }
+
+  private confirmarRevertirDescuento(ev: EventoPagoProgramado, aplicadoId: string, documento: string) {
+    if (!aplicadoId || !ev._id) return;
+    Swal.fire({
+      title: "Revertir registro",
+      html: `¿Revertir <strong>${this.escaparHtml(documento)}</strong>?<br/>
+        <small class="text-muted">Se eliminan su Ingreso y Egreso espejo; si es una cuota, el saldo vuelve al préstamo.</small>`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Revertir",
+      cancelButtonText: "Volver",
+      confirmButtonColor: "#dc3545",
+    }).then((result) => {
+      if (!result.value) {
+        this.gestionarDescuentosEvento(ev);
+        return;
+      }
+      this.mostrarCargando("Revirtiendo...", "Eliminando el Ingreso y su Egreso espejo. Por favor espere.");
+      this._nominasService
+        .revertirDescuentoEvento(ev._id as string, aplicadoId, { usuario: this.usuarioNombre })
+        .subscribe(
+          () => {
+            this.cargarEventosProgramados();
+            this.gestionarDescuentosEvento(ev);
+          },
+          (err) => {
+            Swal.close();
+            mostrarErrorNominaApi("Error", err, "No se pudo revertir");
+          }
+        );
+    });
+  }
+
   /** Eliminar un pago ya ejecutado (solo administrador; no dominicales). */
   puedeEliminarPagoEjecutado(ev: EventoPagoProgramado): boolean {
     if (!this.esAdministrador || ev.estado !== "Ejecutado") return false;
