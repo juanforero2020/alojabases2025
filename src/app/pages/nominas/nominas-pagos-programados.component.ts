@@ -613,15 +613,16 @@ export class NominasPagosProgramadosComponent implements OnInit {
             ? `<br/><span class="text-info">El neto es $0: igual se registra el proceso (descuentos y cierre del pago).</span>`
             : ""
         }
-        ${this.htmlCampoFechaContable(ev)}`,
+        ${"" /* Campo fecha contable oculto por ahora: this.htmlCampoFechaContable(ev) */}`,
       icon: "question",
       showCancelButton: true,
       confirmButtonText: "Registrar pago",
       cancelButtonText: "Cancelar",
-      preConfirm: () => this.leerFechaContableDialogo(),
+      // preConfirm: () => this.leerFechaContableDialogo(),
     }).then((result) => {
       if (!result.value || !ev._id) return;
-      this.registrarPago(ev._id, saldo, result.value as string);
+      // Sin fecha contable: el servidor usa la de la regla o, por defecto, la fecha del pago.
+      this.registrarPago(ev._id, saldo /*, result.value as string */);
     });
   }
 
@@ -729,6 +730,10 @@ export class NominasPagosProgramadosComponent implements OnInit {
   }
 
   private registrarPago(eventoId: string, monto?: number, fechaContable?: string) {
+    this.mostrarCargando(
+      "Registrando pago...",
+      "Registrando el pago en finanzas y generando el comprobante. Por favor espere."
+    );
     this._nominasService
       .ejecutarEventoProgramado(eventoId, {
         usuario: this.usuarioNombre,
@@ -786,8 +791,10 @@ export class NominasPagosProgramadosComponent implements OnInit {
             }
           });
         },
-        (err) =>
-          mostrarErrorNominaApi("Error", err, "No se pudo ejecutar")
+        (err) => {
+          Swal.close();
+          mostrarErrorNominaApi("Error", err, "No se pudo ejecutar");
+        }
       );
   }
 

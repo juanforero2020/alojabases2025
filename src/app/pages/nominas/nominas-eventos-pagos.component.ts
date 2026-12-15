@@ -3631,9 +3631,7 @@ export class NominasEventosPagosComponent implements OnInit {
       this.autorizandoRegla = true;
       Swal.fire({
         title: "Autorizando...",
-        html: this.esTipoD && this.esAnticipo
-          ? "Generando el desembolso y registrando el egreso en caja. Por favor espere."
-          : "Generando los pagos programados. Por favor espere.",
+        html: "Generando los pagos programados. Por favor espere.",
         allowOutsideClick: false,
         allowEscapeKey: false,
         showConfirmButton: false,
@@ -3642,25 +3640,6 @@ export class NominasEventosPagosComponent implements OnInit {
       this._nominasService.autorizarReglaPago(id, { usuario: this.usuarioNombre }).subscribe(
         (res: any) => {
           this.autorizandoRegla = false;
-          const desembolso = res?.desembolsoAnticipo;
-          if (desembolso) {
-            const ej = (desembolso.ejecutados || [])[0];
-            const ok = !desembolso.error && ej;
-            Swal.fire(
-              ok ? "Anticipo autorizado" : "Anticipo autorizado con observación",
-              ok
-                ? `Se registró el egreso del anticipo por ${Number(ej.valor || this.montoPrestadoForm || 0).toFixed(2)} en transacciones financieras (caja menor)${
-                    ej.comprobante ? ` y se generó el comprobante ${ej.comprobante}` : ""
-                  }. El valor se descontará del pago elegido.`
-                : `La regla quedó autorizada, pero no se pudo registrar el egreso del desembolso: ${
-                    desembolso.error || "sin desembolso pendiente"
-                  }. Puede pagarlo desde Pagos programados.`,
-              ok ? "success" : "warning"
-            );
-            this.limpiarFormulario();
-            this.cargarReglas();
-            return;
-          }
           const msg =
             this.esTipoD && this.esPrestamoExterno
               ? `Regla autorizada. Se programó el desembolso (${res.eventosGenerados || 0}) y ${res.cobrosGenerados || 0} recibos de cobro. Regístrelos en el menú Cobros.`

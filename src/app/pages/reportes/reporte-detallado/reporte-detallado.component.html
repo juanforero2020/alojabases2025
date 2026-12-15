@@ -44,6 +44,13 @@
 </div>
 
 <div  class="marginTabla" >
+  <div *ngIf="viewTabla" class="alert alert-info py-2 mb-2" role="alert" style="font-size: 0.9em;">
+    <i class="fa fa-info-circle mr-1"></i>
+    <strong>Nota:</strong> el total de la columna <strong>%</strong> (utilidad) es el
+    <strong>promedio de los porcentajes diarios</strong> del rango seleccionado.
+    Se toman en cuenta todos los días, incluso los que tienen 0% (días sin ventas),
+    por lo que puede diferir de dividir la utilidad total para las ventas totales.
+  </div>
   <dx-data-grid
     #datag2
     id="gridContainer"

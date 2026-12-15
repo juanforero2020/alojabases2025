@@ -98840,7 +98840,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         this.tipoDetalleOrdenCompraActivo = null;
         this.detalleOrdenCompraFiltrado = [];
         this.versionSistema = "1.1.3";
-        this.ultimaFechaActualizacion = "24/11/2026 10:00";
+        this.ultimaFechaActualizacion = "15/12/2026 16:00";
         this.esAsesorComercial = false;
         this.popupIndicadoresVisible = false;
         this.tituloPopupIndicadores = "";
@@ -116896,7 +116896,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             _this840.autorizandoRegla = true;
             sweetalert2__WEBPACK_IMPORTED_MODULE_1___default.a.fire({
               title: "Autorizando...",
-              html: _this840.esTipoD && _this840.esAnticipo ? "Generando el desembolso y registrando el egreso en caja. Por favor espere." : "Generando los pagos programados. Por favor espere.",
+              html: "Generando los pagos programados. Por favor espere.",
               allowOutsideClick: false,
               allowEscapeKey: false,
               showConfirmButton: false,
@@ -116908,23 +116908,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             _this840._nominasService.autorizarReglaPago(id, {
               usuario: _this840.usuarioNombre
             }).subscribe(function (res) {
-              var _a;
-
               _this840.autorizandoRegla = false;
-              var desembolso = (_a = res) === null || _a === void 0 ? void 0 : _a.desembolsoAnticipo;
-
-              if (desembolso) {
-                var ej = (desembolso.ejecutados || [])[0];
-                var ok = !desembolso.error && ej;
-                sweetalert2__WEBPACK_IMPORTED_MODULE_1___default.a.fire(ok ? "Anticipo autorizado" : "Anticipo autorizado con observación", ok ? "Se registr\xF3 el egreso del anticipo por ".concat(Number(ej.valor || _this840.montoPrestadoForm || 0).toFixed(2), " en transacciones financieras (caja menor)").concat(ej.comprobante ? " y se gener\xF3 el comprobante ".concat(ej.comprobante) : "", ". El valor se descontar\xE1 del pago elegido.") : "La regla qued\xF3 autorizada, pero no se pudo registrar el egreso del desembolso: ".concat(desembolso.error || "sin desembolso pendiente", ". Puede pagarlo desde Pagos programados."), ok ? "success" : "warning");
-
-                _this840.limpiarFormulario();
-
-                _this840.cargarReglas();
-
-                return;
-              }
-
               var msg = _this840.esTipoD && _this840.esPrestamoExterno ? "Regla autorizada. Se program\xF3 el desembolso (".concat(res.eventosGenerados || 0, ") y ").concat(res.cobrosGenerados || 0, " recibos de cobro. Reg\xEDstrelos en el men\xFA Cobros.") : _this840.esTipoD && res.eventosGenerados ? "Regla autorizada. Se program\xF3 el desembolso (".concat(res.eventosGenerados, " pago) y el descuento aplica en ").concat(res.eventosActualizados || 0, " pago(s) pendiente(s).") : _this840.esExternoDescuentosC ? _this840.formulario.facturaProveedorId ? "Regla autorizada. Se aplic\xF3 el descuento de $".concat(Number(_this840.formulario.montoTotalDeuda || res.cuotaDescuento || 0).toFixed(2), " a la factura ").concat(_this840.formulario.nFacturaProveedor || "pendiente", ".") : "Regla autorizada. Se aplic\xF3 el descuento de $".concat(Number(_this840.formulario.montoTotalDeuda || res.cuotaDescuento || 0).toFixed(2), " al pago programado seleccionado.") : res.eventosActualizados != null ? "Regla autorizada. Descuento aplicado en ".concat(res.eventosActualizados, " pago(s) programado(s) pendiente(s).") : res.eventosGenerados != null ? "Regla autorizada. ".concat(res.eventosGenerados, " pagos programados (pendientes de ejecuci\xF3n).") : _this840.esTipoB ? "Regla autorizada. Pagos programados pendientes de ejecución." : _this840.esTipoC ? "Regla de descuento activa sobre pagos programados." : _this840.esTipoD ? "Regla de préstamo activa: desembolso programado y descuento al pagar." : "Evento de pago activo";
               sweetalert2__WEBPACK_IMPORTED_MODULE_1___default.a.fire("Autorizado", msg, "success");
 
@@ -121416,18 +121400,17 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           var netoCero = this.pagoCubiertoPorDescuento(ev);
           sweetalert2__WEBPACK_IMPORTED_MODULE_2___default.a.fire({
             title: "Registrar pago",
-            html: "<strong>".concat(ev.nombreBeneficiario, "</strong><br/>\n        Tipo ").concat(this.etiquetaTipo(ev), " \xB7 ").concat(ev.transaccionNomina, "<br/>\n        Cuota ").concat(ev.numeroCuota, "/").concat(ev.totalCuotas, "<br/>\n        Fecha de pago: ").concat(ventana, "<br/>\n        ").concat(lineaDesc, "\n        Programado (neto): $").concat(Number(ev.monto).toFixed(2), " \xB7 Pagado: $").concat(pagado.toFixed(2), "<br/>\n        <strong>Egreso en finanzas: $").concat(egresoFinanzas.toFixed(2), "</strong>").concat(conDescuento ? "<br/><span class=\"text-muted\">Los descuentos se registran aparte como ingresos.</span>" : "").concat(netoCero ? "<br/><span class=\"text-info\">El neto es $0: igual se registra el proceso (descuentos y cierre del pago).</span>" : "", "\n        ").concat(this.htmlCampoFechaContable(ev)),
+            html: "<strong>".concat(ev.nombreBeneficiario, "</strong><br/>\n        Tipo ").concat(this.etiquetaTipo(ev), " \xB7 ").concat(ev.transaccionNomina, "<br/>\n        Cuota ").concat(ev.numeroCuota, "/").concat(ev.totalCuotas, "<br/>\n        Fecha de pago: ").concat(ventana, "<br/>\n        ").concat(lineaDesc, "\n        Programado (neto): $").concat(Number(ev.monto).toFixed(2), " \xB7 Pagado: $").concat(pagado.toFixed(2), "<br/>\n        <strong>Egreso en finanzas: $").concat(egresoFinanzas.toFixed(2), "</strong>").concat(conDescuento ? "<br/><span class=\"text-muted\">Los descuentos se registran aparte como ingresos.</span>" : "").concat(netoCero ? "<br/><span class=\"text-info\">El neto es $0: igual se registra el proceso (descuentos y cierre del pago).</span>" : "", "\n        "),
             icon: "question",
             showCancelButton: true,
             confirmButtonText: "Registrar pago",
-            cancelButtonText: "Cancelar",
-            preConfirm: function preConfirm() {
-              return _this857.leerFechaContableDialogo();
-            }
+            cancelButtonText: "Cancelar"
           }).then(function (result) {
-            if (!result.value || !ev._id) return;
+            if (!result.value || !ev._id) return; // Sin fecha contable: el servidor usa la de la regla o, por defecto, la fecha del pago.
 
-            _this857.registrarPago(ev._id, saldo, result.value);
+            _this857.registrarPago(ev._id, saldo
+            /*, result.value as string */
+            );
           });
         }
       }, {
@@ -121542,6 +121525,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         value: function registrarPago(eventoId, monto, fechaContable) {
           var _this860 = this;
 
+          this.mostrarCargando("Registrando pago...", "Registrando el pago en finanzas y generando el comprobante. Por favor espere.");
+
           this._nominasService.ejecutarEventoProgramado(eventoId, {
             usuario: this.usuarioNombre,
             monto: monto,
@@ -121579,7 +121564,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               }
             });
           }, function (err) {
-            return Object(_nominas_alert_util__WEBPACK_IMPORTED_MODULE_3__["mostrarErrorNominaApi"])("Error", err, "No se pudo ejecutar");
+            sweetalert2__WEBPACK_IMPORTED_MODULE_2___default.a.close();
+            Object(_nominas_alert_util__WEBPACK_IMPORTED_MODULE_3__["mostrarErrorNominaApi"])("Error", err, "No se pudo ejecutar");
           });
         }
       }, {
@@ -154340,7 +154326,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
       if (rf & 1) {
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](0, "div");
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](1, "app-loading-messagge", 54);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](1, "app-loading-messagge", 55);
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
       }
@@ -154354,24 +154340,58 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
       }
     }
 
-    function ReporteDetalladoComponent_div_84_tr_17_Template(rf, ctx) {
+    function ReporteDetalladoComponent_div_30_Template(rf, ctx) {
       if (rf & 1) {
-        var _r8 = _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵgetCurrentView"]();
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](0, "div", 56);
+
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](1, "i", 57);
+
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](2, "strong");
+
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtext"](3, "Nota:");
+
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtext"](4, " el total de la columna ");
+
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](5, "strong");
+
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtext"](6, "%");
+
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtext"](7, " (utilidad) es el ");
+
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](8, "strong");
+
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtext"](9, "promedio de los porcentajes diarios");
+
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtext"](10, " del rango seleccionado. Se toman en cuenta todos los d\xEDas, incluso los que tienen 0% (d\xEDas sin ventas), por lo que puede diferir de dividir la utilidad total para las ventas totales. ");
+
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+      }
+    }
+
+    function ReporteDetalladoComponent_div_85_tr_17_Template(rf, ctx) {
+      if (rf & 1) {
+        var _r9 = _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵgetCurrentView"]();
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](0, "tr");
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](1, "td", 64);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](1, "td", 67);
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](2, "span", 65);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](2, "span", 68);
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵlistener"]("blur", function ReporteDetalladoComponent_div_84_tr_17_Template_span_blur_2_listener($event) {
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵrestoreView"](_r8);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵlistener"]("blur", function ReporteDetalladoComponent_div_85_tr_17_Template_span_blur_2_listener($event) {
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵrestoreView"](_r9);
 
-          var id_r6 = ctx.index;
+          var id_r7 = ctx.index;
 
-          var ctx_r7 = _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵnextContext"](2);
+          var ctx_r8 = _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵnextContext"](2);
 
-          return ctx_r7.modificar4(id_r6, $event);
+          return ctx_r8.modificar4(id_r7, $event);
         });
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtext"](3);
@@ -154380,21 +154400,21 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](4, "td", 66);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](4, "td", 69);
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](5, "button", 67);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](5, "button", 70);
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵlistener"]("click", function ReporteDetalladoComponent_div_84_tr_17_Template_button_click_5_listener() {
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵrestoreView"](_r8);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵlistener"]("click", function ReporteDetalladoComponent_div_85_tr_17_Template_button_click_5_listener() {
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵrestoreView"](_r9);
 
-          var id_r6 = ctx.index;
+          var id_r7 = ctx.index;
 
-          var ctx_r9 = _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵnextContext"](2);
+          var ctx_r10 = _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵnextContext"](2);
 
-          return ctx_r9.eliminar4(id_r6);
+          return ctx_r10.eliminar4(id_r7);
         });
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](6, "i", 68);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](6, "i", 71);
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
@@ -154404,27 +154424,27 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
       }
 
       if (rf & 2) {
-        var ubi1_r5 = ctx.$implicit;
+        var ubi1_r6 = ctx.$implicit;
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵadvance"](3);
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtextInterpolate"](ubi1_r5);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtextInterpolate"](ubi1_r6);
       }
     }
 
-    function ReporteDetalladoComponent_div_84_Template(rf, ctx) {
+    function ReporteDetalladoComponent_div_85_Template(rf, ctx) {
       if (rf & 1) {
-        var _r11 = _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵgetCurrentView"]();
+        var _r12 = _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵgetCurrentView"]();
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](0, "div");
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](1, "dx-scroll-view", 55);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](1, "dx-scroll-view", 58);
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](2, "div", 8);
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](3, "div", 56);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](3, "div", 59);
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](4, "div", 57);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](4, "div", 60);
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](5, "h6");
 
@@ -154434,18 +154454,18 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](7, "div", 58);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](7, "div", 61);
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](8, "span", 59);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](8, "span", 62);
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](9, "button", 60);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](9, "button", 63);
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵlistener"]("click", function ReporteDetalladoComponent_div_84_Template_button_click_9_listener() {
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵrestoreView"](_r11);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵlistener"]("click", function ReporteDetalladoComponent_div_85_Template_button_click_9_listener() {
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵrestoreView"](_r12);
 
-          var ctx_r10 = _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵnextContext"]();
+          var ctx_r11 = _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵnextContext"]();
 
-          return ctx_r10.nuevaNota();
+          return ctx_r11.nuevaNota();
         });
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtext"](10, " + ");
@@ -154460,13 +154480,13 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](12, "tr");
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](13, "th", 61);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](13, "th", 64);
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtext"](14, "Texto");
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](15, "th", 61);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](15, "th", 64);
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtext"](16, "Acciones");
 
@@ -154474,7 +154494,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtemplate"](17, ReporteDetalladoComponent_div_84_tr_17_Template, 7, 1, "tr", 62);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtemplate"](17, ReporteDetalladoComponent_div_85_tr_17_Template, 7, 1, "tr", 65);
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
@@ -154490,14 +154510,14 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](21, "div", 5);
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](22, "button", 63);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](22, "button", 66);
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵlistener"]("click", function ReporteDetalladoComponent_div_84_Template_button_click_22_listener() {
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵrestoreView"](_r11);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵlistener"]("click", function ReporteDetalladoComponent_div_85_Template_button_click_22_listener() {
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵrestoreView"](_r12);
 
-          var ctx_r12 = _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵnextContext"]();
+          var ctx_r13 = _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵnextContext"]();
 
-          return ctx_r12.actualizarNotas();
+          return ctx_r13.actualizarNotas();
         });
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtext"](23, "Actualizar");
@@ -154518,11 +154538,11 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
       }
 
       if (rf & 2) {
-        var ctx_r2 = _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵnextContext"]();
+        var ctx_r3 = _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵnextContext"]();
 
         _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵadvance"](17);
 
-        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵproperty"]("ngForOf", ctx_r2.arregloNotas);
+        _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵproperty"]("ngForOf", ctx_r3.arregloNotas);
       }
     }
 
@@ -154916,9 +154936,9 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
     ReporteDetalladoComponent.ɵcmp = _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵdefineComponent"]({
       type: ReporteDetalladoComponent,
       selectors: [["app-reporte-detallado"]],
-      decls: 85,
-      vars: 63,
-      consts: [[4, "ngIf"], [1, "card"], [1, "card-header", "text-center", "font-weight-bold", "text-uppercase"], [1, "card-body"], [1, "row"], [1, "col-md-4"], [1, "col-md-12", 2, "text-align", "center", "font-weight", "bold"], [1, "row", "card"], [1, "col-md-12"], [1, "col-md-3"], [1, "col-md-9"], ["type", "date", 3, "value", "valueChange"], [1, "col-md-4", "btnSearch"], [1, "btn", "btn-block", "btn-success", 2, "background-color", "#ff5722", "border-color", "#ff5722", 3, "click"], [1, "marginTabla"], ["id", "gridContainer", 3, "dataSource", "customizeColumns", "showBorders", "columnWidth", "onExporting", "onExported"], ["datag2", ""], ["placeholder", "Buscar...", 3, "visible", "width"], ["aria-hidden", "true", 1, "fa", "fa-exclamation-triangle"], ["fileName", "Reporte-Detallado", 3, "enabled", "allowExportSelectedData"], ["dataField", "fecha", "caption", "FECHA", "dataType", "date", "sortOrder", "asc", 3, "width"], ["caption", "Ventas Diarias", "dataField", "sucursal1"], ["dataField", "VDiariaMatriz", "caption", "MATRIZ", "alignment", "right", "dataType", "currency", 3, "customizeText"], ["type", "currency", 3, "precision"], ["dataField", "DevDiariaMatriz", "caption", "DEV.MATRIZ", "alignment", "right", "dataType", "currency", 3, "customizeText"], ["dataField", "VDiariaSucursal1", "caption", "SUCURSAL 1", "alignment", "right", "dataType", "currency", 3, "customizeText"], ["dataField", "DevDiariaSucursal1", "caption", "DEV.SUC1", "alignment", "right", "dataType", "currency", 3, "customizeText"], ["dataField", "VDiariaTotal", "caption", "TOTAL", "alignment", "right", "dataType", "currency", 3, "customizeText"], ["caption", "Matriz"], ["dataField", "MatUBruta", "caption", "UBRUTA", "alignment", "right", "dataType", "currency", 3, "customizeText"], ["dataField", "MatPorcentaje", "caption", "%", "alignment", "right", "dataType", "percent", 3, "customizeText"], ["type", "percent", 3, "precision"], ["caption", "Sucursal 1"], ["dataField", "Suc1UBruta", "caption", "UBRUTA", "alignment", "right", "dataType", "currency", 3, "customizeText"], ["dataField", "Suc1Porcentaje", "caption", "%", "alignment", "right", "dataType", "percent", 3, "customizeText"], ["type", "buttons", "dataField", "bt1", "caption", "Notas", 3, "width"], ["hint", "Notas", "icon", "fa fa-list-alt", 3, "onClick"], ["dataField", "notas", "caption", "Notas", 3, "visible"], ["summaryItem", "count"], ["column", "VDiariaMatriz", "dataType", "number", "summaryType", "sum", "showInColumn", "TotalAmount", "displayFormat", "$ {0}", "alignment", "center", 3, "customizeText"], ["type", "number", 3, "precision"], ["column", "DevDiariaMatriz", "dataType", "number", "summaryType", "sum", "showInColumn", "TotalAmount", "displayFormat", "$ {0}", "alignment", "center", 3, "customizeText"], ["column", "VDiariaSucursal1", "dataType", "number", "displayFormat", "$ {0}", "summaryType", "sum", "alignment", "center", 3, "customizeText"], ["column", "DevDiariaSucursal1", "dataType", "number", "summaryType", "sum", "showInColumn", "TotalAmount", "displayFormat", "$ {0}", "alignment", "center", 3, "customizeText"], ["column", "VDiariaTotal", "dataType", "number", "displayFormat", "$ {0}", "summaryType", "sum", "alignment", "center", 3, "customizeText"], ["column", "MatUBruta", "dataType", "number", "displayFormat", "$ {0}", "summaryType", "sum", "alignment", "center", 3, "customizeText"], ["column", "MatPorcentaje", "dataType", "number", "displayFormat", " {0} %", "summaryType", "avg", "alignment", "center", 3, "customizeText"], ["column", "Suc1UBruta", "dataType", "number", "displayFormat", "$ {0}", "summaryType", "sum", "alignment", "center", 3, "customizeText"], ["column", "Suc1Porcentaje", "dataType", "number", "displayFormat", " {0}%", "summaryType", "avg", "alignment", "center", 3, "customizeText"], [3, "pageSize"], [3, "showPageSizeSelector", "allowedPageSizes"], ["columnRenderingMode", "virtual"], [3, "width", "height", "showTitle", "title", "dragEnabled", "closeOnOutsideClick", "visible", "visibleChange"], [4, "dxTemplate", "dxTemplateOf"], [3, "messagge"], ["width", "100%", "height", "100%"], [1, "row", "espacio"], [1, "col-md-10", 2, "text-align", "center", "padding-top", "0.5em"], [1, "col-md-2"], [2, "text-align", "right"], ["type", "button", 1, "btn3", 3, "click"], [1, "text-center"], [4, "ngFor", "ngForOf"], ["type", "button", 1, "btn", "btn2", 3, "click"], [2, "text-align", "center", "width", "85%"], ["contenteditable", "true", 3, "blur"], [2, "text-align", "center", "width", "15%"], [1, "btn", "btn-primary", "btn-xs", 3, "click"], [1, "fa", "fa-trash"]],
+      decls: 86,
+      vars: 64,
+      consts: [[4, "ngIf"], [1, "card"], [1, "card-header", "text-center", "font-weight-bold", "text-uppercase"], [1, "card-body"], [1, "row"], [1, "col-md-4"], [1, "col-md-12", 2, "text-align", "center", "font-weight", "bold"], [1, "row", "card"], [1, "col-md-12"], [1, "col-md-3"], [1, "col-md-9"], ["type", "date", 3, "value", "valueChange"], [1, "col-md-4", "btnSearch"], [1, "btn", "btn-block", "btn-success", 2, "background-color", "#ff5722", "border-color", "#ff5722", 3, "click"], [1, "marginTabla"], ["class", "alert alert-info py-2 mb-2", "role", "alert", "style", "font-size: 0.9em;", 4, "ngIf"], ["id", "gridContainer", 3, "dataSource", "customizeColumns", "showBorders", "columnWidth", "onExporting", "onExported"], ["datag2", ""], ["placeholder", "Buscar...", 3, "visible", "width"], ["aria-hidden", "true", 1, "fa", "fa-exclamation-triangle"], ["fileName", "Reporte-Detallado", 3, "enabled", "allowExportSelectedData"], ["dataField", "fecha", "caption", "FECHA", "dataType", "date", "sortOrder", "asc", 3, "width"], ["caption", "Ventas Diarias", "dataField", "sucursal1"], ["dataField", "VDiariaMatriz", "caption", "MATRIZ", "alignment", "right", "dataType", "currency", 3, "customizeText"], ["type", "currency", 3, "precision"], ["dataField", "DevDiariaMatriz", "caption", "DEV.MATRIZ", "alignment", "right", "dataType", "currency", 3, "customizeText"], ["dataField", "VDiariaSucursal1", "caption", "SUCURSAL 1", "alignment", "right", "dataType", "currency", 3, "customizeText"], ["dataField", "DevDiariaSucursal1", "caption", "DEV.SUC1", "alignment", "right", "dataType", "currency", 3, "customizeText"], ["dataField", "VDiariaTotal", "caption", "TOTAL", "alignment", "right", "dataType", "currency", 3, "customizeText"], ["caption", "Matriz"], ["dataField", "MatUBruta", "caption", "UBRUTA", "alignment", "right", "dataType", "currency", 3, "customizeText"], ["dataField", "MatPorcentaje", "caption", "%", "alignment", "right", "dataType", "percent", 3, "customizeText"], ["type", "percent", 3, "precision"], ["caption", "Sucursal 1"], ["dataField", "Suc1UBruta", "caption", "UBRUTA", "alignment", "right", "dataType", "currency", 3, "customizeText"], ["dataField", "Suc1Porcentaje", "caption", "%", "alignment", "right", "dataType", "percent", 3, "customizeText"], ["type", "buttons", "dataField", "bt1", "caption", "Notas", 3, "width"], ["hint", "Notas", "icon", "fa fa-list-alt", 3, "onClick"], ["dataField", "notas", "caption", "Notas", 3, "visible"], ["summaryItem", "count"], ["column", "VDiariaMatriz", "dataType", "number", "summaryType", "sum", "showInColumn", "TotalAmount", "displayFormat", "$ {0}", "alignment", "center", 3, "customizeText"], ["type", "number", 3, "precision"], ["column", "DevDiariaMatriz", "dataType", "number", "summaryType", "sum", "showInColumn", "TotalAmount", "displayFormat", "$ {0}", "alignment", "center", 3, "customizeText"], ["column", "VDiariaSucursal1", "dataType", "number", "displayFormat", "$ {0}", "summaryType", "sum", "alignment", "center", 3, "customizeText"], ["column", "DevDiariaSucursal1", "dataType", "number", "summaryType", "sum", "showInColumn", "TotalAmount", "displayFormat", "$ {0}", "alignment", "center", 3, "customizeText"], ["column", "VDiariaTotal", "dataType", "number", "displayFormat", "$ {0}", "summaryType", "sum", "alignment", "center", 3, "customizeText"], ["column", "MatUBruta", "dataType", "number", "displayFormat", "$ {0}", "summaryType", "sum", "alignment", "center", 3, "customizeText"], ["column", "MatPorcentaje", "dataType", "number", "displayFormat", " {0} %", "summaryType", "avg", "alignment", "center", 3, "customizeText"], ["column", "Suc1UBruta", "dataType", "number", "displayFormat", "$ {0}", "summaryType", "sum", "alignment", "center", 3, "customizeText"], ["column", "Suc1Porcentaje", "dataType", "number", "displayFormat", " {0}%", "summaryType", "avg", "alignment", "center", 3, "customizeText"], [3, "pageSize"], [3, "showPageSizeSelector", "allowedPageSizes"], ["columnRenderingMode", "virtual"], [3, "width", "height", "showTitle", "title", "dragEnabled", "closeOnOutsideClick", "visible", "visibleChange"], [4, "dxTemplate", "dxTemplateOf"], [3, "messagge"], ["role", "alert", 1, "alert", "alert-info", "py-2", "mb-2", 2, "font-size", "0.9em"], [1, "fa", "fa-info-circle", "mr-1"], ["width", "100%", "height", "100%"], [1, "row", "espacio"], [1, "col-md-10", 2, "text-align", "center", "padding-top", "0.5em"], [1, "col-md-2"], [2, "text-align", "right"], ["type", "button", 1, "btn3", 3, "click"], [1, "text-center"], [4, "ngFor", "ngForOf"], ["type", "button", 1, "btn", "btn2", 3, "click"], [2, "text-align", "center", "width", "85%"], ["contenteditable", "true", 3, "blur"], [2, "text-align", "center", "width", "15%"], [1, "btn", "btn-primary", "btn-xs", 3, "click"], [1, "fa", "fa-trash"]],
       template: function ReporteDetalladoComponent_Template(rf, ctx) {
         if (rf & 1) {
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtemplate"](0, ReporteDetalladoComponent_div_0_Template, 2, 1, "div", 0);
@@ -155029,173 +155049,175 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](29, "div", 14);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](30, "dx-data-grid", 15, 16);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtemplate"](30, ReporteDetalladoComponent_div_30_Template, 11, 0, "div", 15);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵlistener"]("onExporting", function ReporteDetalladoComponent_Template_dx_data_grid_onExporting_30_listener($event) {
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](31, "dx-data-grid", 16, 17);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵlistener"]("onExporting", function ReporteDetalladoComponent_Template_dx_data_grid_onExporting_31_listener($event) {
             return ctx.onExporting($event);
-          })("onExported", function ReporteDetalladoComponent_Template_dx_data_grid_onExported_30_listener($event) {
+          })("onExported", function ReporteDetalladoComponent_Template_dx_data_grid_onExported_31_listener($event) {
             return ctx.onExported($event);
           });
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](32, "dxo-search-panel", 17);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](33, "dxo-search-panel", 18);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](33, "i", 18);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](34, "i", 19);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](34, "dxo-export", 19);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](35, "dxo-export", 20);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](35, "dxi-column", 20);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](36, "dxi-column", 21);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](36, "dxi-column", 21);
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](37, "dxi-column", 22);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](38, "dxo-format", 23);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](38, "dxi-column", 23);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](39, "dxo-format", 24);
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](39, "dxi-column", 24);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](40, "dxi-column", 25);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](40, "dxo-format", 23);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](41, "dxi-column", 25);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](42, "dxo-format", 23);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](41, "dxo-format", 24);
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](43, "dxi-column", 26);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](42, "dxi-column", 26);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](44, "dxo-format", 23);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](45, "dxi-column", 27);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](46, "dxo-format", 23);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](43, "dxo-format", 24);
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](44, "dxi-column", 27);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](45, "dxo-format", 24);
+
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](47, "dxi-column", 28);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](46, "dxi-column", 28);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](47, "dxo-format", 24);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](48, "dxi-column", 29);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](49, "dxo-format", 23);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](49, "dxi-column", 30);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](50, "dxo-format", 24);
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](50, "dxi-column", 30);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](51, "dxi-column", 31);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](51, "dxo-format", 31);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](52, "dxo-format", 32);
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](52, "dxi-column", 32);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](53, "dxi-column", 33);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](54, "dxo-format", 23);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](54, "dxi-column", 34);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](55, "dxo-format", 24);
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](55, "dxi-column", 34);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](56, "dxi-column", 35);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](56, "dxo-format", 31);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](57, "dxi-column", 35);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](58, "dxi-button", 36);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](59, "dxi-column", 37);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](60, "dxi-sort-by-group-summary-info", 38);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](61, "dxo-summary");
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](62, "dxi-total-item", 39);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](63, "dxo-format", 40);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](64, "dxi-total-item", 41);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](65, "dxo-format", 40);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](66, "dxi-total-item", 42);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](67, "dxo-format", 40);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](68, "dxi-total-item", 43);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](69, "dxo-format", 40);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](70, "dxi-total-item", 44);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](71, "dxo-format", 40);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](72, "dxi-total-item", 45);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](73, "dxo-format", 40);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](74, "dxi-total-item", 46);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](75, "dxo-format", 31);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](76, "dxi-total-item", 47);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](77, "dxo-format", 40);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](78, "dxi-total-item", 48);
-
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](79, "dxo-format", 40);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](57, "dxo-format", 32);
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](80, "dxo-paging", 49);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](58, "dxi-column", 36);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](81, "dxo-pager", 50);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](59, "dxi-button", 37);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](82, "dxo-scrolling", 51);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](60, "dxi-column", 38);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](61, "dxi-sort-by-group-summary-info", 39);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](62, "dxo-summary");
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](63, "dxi-total-item", 40);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](64, "dxo-format", 41);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](65, "dxi-total-item", 42);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](66, "dxo-format", 41);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](67, "dxi-total-item", 43);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](68, "dxo-format", 41);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](69, "dxi-total-item", 44);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](70, "dxo-format", 41);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](71, "dxi-total-item", 45);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](72, "dxo-format", 41);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](73, "dxi-total-item", 46);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](74, "dxo-format", 41);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](75, "dxi-total-item", 47);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](76, "dxo-format", 32);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](77, "dxi-total-item", 48);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](78, "dxo-format", 41);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](79, "dxi-total-item", 49);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](80, "dxo-format", 41);
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](83, "dx-popup", 52);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](81, "dxo-paging", 50);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵlistener"]("visibleChange", function ReporteDetalladoComponent_Template_dx_popup_visibleChange_83_listener($event) {
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](82, "dxo-pager", 51);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelement"](83, "dxo-scrolling", 52);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementStart"](84, "dx-popup", 53);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵlistener"]("visibleChange", function ReporteDetalladoComponent_Template_dx_popup_visibleChange_84_listener($event) {
             return ctx.popupVisibleNotas = $event;
           });
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtemplate"](84, ReporteDetalladoComponent_div_84_Template, 25, 1, "div", 53);
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵtemplate"](85, ReporteDetalladoComponent_div_85_Template, 25, 1, "div", 54);
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵelementEnd"]();
         }
@@ -155212,6 +155234,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵproperty"]("value", ctx.nowhasta);
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵadvance"](8);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵproperty"]("ngIf", ctx.viewTabla);
+
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵadvance"](1);
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵproperty"]("dataSource", ctx.reporteDetallado)("customizeColumns", ctx.onCustomizeColumns)("showBorders", true)("columnWidth", 125);
 
@@ -155389,7 +155415,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵadvance"](1);
 
-          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵproperty"]("showPageSizeSelector", true)("allowedPageSizes", _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵpureFunction0"](62, _c0));
+          _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵproperty"]("showPageSizeSelector", true)("allowedPageSizes", _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵpureFunction0"](63, _c0));
 
           _angular_core__WEBPACK_IMPORTED_MODULE_0__["ɵɵadvance"](2);
 
