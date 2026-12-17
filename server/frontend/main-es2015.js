@@ -71307,16 +71307,21 @@ class NominasPagosProgramadosComponent {
                 : ""}${netoCero
                 ? `<br/><span class="text-info">El neto es $0: igual se registra el proceso (descuentos y cierre del pago).</span>`
                 : ""}
-        ${"" /* Campo fecha contable oculto por ahora: this.htmlCampoFechaContable(ev) */}`,
+        ${this.esAdministrador ? this.htmlCampoFechaContable(ev) : ""}`,
             icon: "question",
             showCancelButton: true,
             confirmButtonText: "Registrar pago",
             cancelButtonText: "Cancelar",
+            // Solo el administrador elige la fecha contable; los demás usan la de por defecto.
+            preConfirm: () => (this.esAdministrador ? this.leerFechaContableDialogo() : true),
         }).then((result) => {
             if (!result.value || !ev._id)
                 return;
-            // Sin fecha contable: el servidor usa la de la regla o, por defecto, la fecha del pago.
-            this.registrarPago(ev._id, saldo /*, result.value as string */);
+            // Sin fecha contable (no administrador): el servidor usa la de la regla o la fecha del pago.
+            const fechaContable = this.esAdministrador ? result.value : undefined;
+            // Si cambió la fecha propuesta, el pago va a la caja menor de esa fecha.
+            const fechaCambiada = !!fechaContable && fechaContable !== this.fechaContablePropuesta(ev);
+            this.registrarPago(ev._id, saldo, fechaContable, fechaCambiada);
         });
     }
     autorizarPagoFueraPlazo(ev) {
@@ -71393,7 +71398,9 @@ class NominasPagosProgramadosComponent {
           <small class="text-muted">(${origen})</small></label>
         <input type="date" id="swal-fecha-contable" class="form-control"
           value="${this.fechaContablePropuesta(ev)}">
-        <small class="text-muted">Se registra en las transacciones financieras y en el comprobante de pago.</small>
+        <small class="text-muted">Se registra en las transacciones financieras y en el comprobante de pago.${ev.tipoRegla === "A" && !this.esPagoDominical(ev)
+            ? " Si la cambia, las transacciones de este pago se registran en la caja menor de esa fecha."
+            : ""}</small>
       </div>`;
     }
     leerFechaContableDialogo() {
@@ -71406,13 +71413,14 @@ class NominasPagosProgramadosComponent {
         }
         return valor;
     }
-    registrarPago(eventoId, monto, fechaContable) {
+    registrarPago(eventoId, monto, fechaContable, fechaContableEnCaja = false) {
         this.mostrarCargando("Registrando pago...", "Registrando el pago en finanzas y generando el comprobante. Por favor espere.");
         this._nominasService
             .ejecutarEventoProgramado(eventoId, {
             usuario: this.usuarioNombre,
             monto,
             fechaContable,
+            fechaContableEnCaja,
             rol: this.esUsuario ? "Usuario" : this.esAdministrador ? "Administrador" : "",
             esAdministrador: this.esAdministrador,
             esUsuario: this.esUsuario,

@@ -610,8 +610,30 @@ async function ejecutarEventoProgramado(eventoId, opciones = {}) {
     regla,
     porDefecto: fechaContable,
   });
+  // Pago de nómina (tipo A) con la fecha contable cambiada a mano al pagar: sus
+  // transacciones van a la caja menor de esa fecha (solo este pago).
+  const moverACajaFechaContable =
+    opciones.fechaContableEnCaja === true &&
+    !!opciones.fechaContable &&
+    (evento.tipoRegla || regla.tipoRegla) === "A";
+  const fechaCaja = moverACajaFechaContable ? fechaContableTx : fechaContable;
+  if (moverACajaFechaContable) {
+    const sucursalCaja = opciones.sucursal || "matriz";
+    const { inicio, fin } = rangoDiaEcuador(fechaCaja);
+    const cajaCerrada = await CajaMenor.findOne({
+      // cajaMenor.fecha se guarda como texto ISO ("2026-10-16T05:00:00.000Z").
+      fecha: { $gte: inicio.toISOString(), $lt: fin.toISOString() },
+      sucursal: sucursalCaja,
+      estado: "Cerrada",
+    }).lean();
+    if (cajaCerrada) {
+      throw new Error(
+        `La caja menor del ${formatoFechaCalendario(inicio)} (${sucursalCaja}) está cerrada: ábrala o elija otra fecha contable`
+      );
+    }
+  }
   const baseTx = {
-    fecha: fechaContable,
+    fecha: fechaCaja,
     fechaContable: fechaContableTx,
     sucursal: opciones.sucursal || "matriz",
     cliente: evento.nombreBeneficiario,
@@ -692,6 +714,7 @@ async function ejecutarEventoProgramado(eventoId, opciones = {}) {
         usuario: opciones.usuario,
         sucursal: baseTx.sucursal,
         fechaContable: fechaContableTx,
+        fechaCaja: moverACajaFechaContable ? fechaCaja : undefined,
         transaccionPagoId: tx ? tx._id : undefined,
       });
     } catch (e) {
@@ -1248,7 +1271,8 @@ async function registrarParLinea(evento, linea, monto, opciones = {}) {
   });
   const par = await balanceNomina.registrarParBalance({
     base: {
-      fecha: new Date(),
+      // Día de caja menor: el del pago, o el de la fecha contable si se cambió al pagar.
+      fecha: opciones.fechaCaja || new Date(),
       fechaContable,
       sucursal: opciones.sucursal || "matriz",
       nombre: evento.nombreBeneficiario,

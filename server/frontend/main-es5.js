@@ -121400,17 +121400,23 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           var netoCero = this.pagoCubiertoPorDescuento(ev);
           sweetalert2__WEBPACK_IMPORTED_MODULE_2___default.a.fire({
             title: "Registrar pago",
-            html: "<strong>".concat(ev.nombreBeneficiario, "</strong><br/>\n        Tipo ").concat(this.etiquetaTipo(ev), " \xB7 ").concat(ev.transaccionNomina, "<br/>\n        Cuota ").concat(ev.numeroCuota, "/").concat(ev.totalCuotas, "<br/>\n        Fecha de pago: ").concat(ventana, "<br/>\n        ").concat(lineaDesc, "\n        Programado (neto): $").concat(Number(ev.monto).toFixed(2), " \xB7 Pagado: $").concat(pagado.toFixed(2), "<br/>\n        <strong>Egreso en finanzas: $").concat(egresoFinanzas.toFixed(2), "</strong>").concat(conDescuento ? "<br/><span class=\"text-muted\">Los descuentos se registran aparte como ingresos.</span>" : "").concat(netoCero ? "<br/><span class=\"text-info\">El neto es $0: igual se registra el proceso (descuentos y cierre del pago).</span>" : "", "\n        "),
+            html: "<strong>".concat(ev.nombreBeneficiario, "</strong><br/>\n        Tipo ").concat(this.etiquetaTipo(ev), " \xB7 ").concat(ev.transaccionNomina, "<br/>\n        Cuota ").concat(ev.numeroCuota, "/").concat(ev.totalCuotas, "<br/>\n        Fecha de pago: ").concat(ventana, "<br/>\n        ").concat(lineaDesc, "\n        Programado (neto): $").concat(Number(ev.monto).toFixed(2), " \xB7 Pagado: $").concat(pagado.toFixed(2), "<br/>\n        <strong>Egreso en finanzas: $").concat(egresoFinanzas.toFixed(2), "</strong>").concat(conDescuento ? "<br/><span class=\"text-muted\">Los descuentos se registran aparte como ingresos.</span>" : "").concat(netoCero ? "<br/><span class=\"text-info\">El neto es $0: igual se registra el proceso (descuentos y cierre del pago).</span>" : "", "\n        ").concat(this.esAdministrador ? this.htmlCampoFechaContable(ev) : ""),
             icon: "question",
             showCancelButton: true,
             confirmButtonText: "Registrar pago",
-            cancelButtonText: "Cancelar"
+            cancelButtonText: "Cancelar",
+            // Solo el administrador elige la fecha contable; los demás usan la de por defecto.
+            preConfirm: function preConfirm() {
+              return _this857.esAdministrador ? _this857.leerFechaContableDialogo() : true;
+            }
           }).then(function (result) {
-            if (!result.value || !ev._id) return; // Sin fecha contable: el servidor usa la de la regla o, por defecto, la fecha del pago.
+            if (!result.value || !ev._id) return; // Sin fecha contable (no administrador): el servidor usa la de la regla o la fecha del pago.
 
-            _this857.registrarPago(ev._id, saldo
-            /*, result.value as string */
-            );
+            var fechaContable = _this857.esAdministrador ? result.value : undefined; // Si cambió la fecha propuesta, el pago va a la caja menor de esa fecha.
+
+            var fechaCambiada = !!fechaContable && fechaContable !== _this857.fechaContablePropuesta(ev);
+
+            _this857.registrarPago(ev._id, saldo, fechaContable, fechaCambiada);
           });
         }
       }, {
@@ -121503,7 +121509,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
           var regla = ev.reglaPagoId && typeof ev.reglaPagoId === "object" ? ev.reglaPagoId : null;
           var origen = ((_a = regla) === null || _a === void 0 ? void 0 : _a.fechaContableManual) ? "definida en la regla" : "por defecto, la fecha del pago";
-          return "<div class=\"mt-3 text-left\">\n        <label for=\"swal-fecha-contable\" class=\"mb-1\"><strong>Fecha contable</strong>\n          <small class=\"text-muted\">(".concat(origen, ")</small></label>\n        <input type=\"date\" id=\"swal-fecha-contable\" class=\"form-control\"\n          value=\"").concat(this.fechaContablePropuesta(ev), "\">\n        <small class=\"text-muted\">Se registra en las transacciones financieras y en el comprobante de pago.</small>\n      </div>");
+          return "<div class=\"mt-3 text-left\">\n        <label for=\"swal-fecha-contable\" class=\"mb-1\"><strong>Fecha contable</strong>\n          <small class=\"text-muted\">(".concat(origen, ")</small></label>\n        <input type=\"date\" id=\"swal-fecha-contable\" class=\"form-control\"\n          value=\"").concat(this.fechaContablePropuesta(ev), "\">\n        <small class=\"text-muted\">Se registra en las transacciones financieras y en el comprobante de pago.").concat(ev.tipoRegla === "A" && !this.esPagoDominical(ev) ? " Si la cambia, las transacciones de este pago se registran en la caja menor de esa fecha." : "", "</small>\n      </div>");
         }
       }, {
         key: "leerFechaContableDialogo",
@@ -121525,12 +121531,14 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         value: function registrarPago(eventoId, monto, fechaContable) {
           var _this860 = this;
 
+          var fechaContableEnCaja = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : false;
           this.mostrarCargando("Registrando pago...", "Registrando el pago en finanzas y generando el comprobante. Por favor espere.");
 
           this._nominasService.ejecutarEventoProgramado(eventoId, {
             usuario: this.usuarioNombre,
             monto: monto,
             fechaContable: fechaContable,
+            fechaContableEnCaja: fechaContableEnCaja,
             rol: this.esUsuario ? "Usuario" : this.esAdministrador ? "Administrador" : "",
             esAdministrador: this.esAdministrador,
             esUsuario: this.esUsuario

@@ -1463,6 +1463,7 @@ router.put("/eventos-programados/:id/ejecutar", async (req, res) => {
         notas: req.body.notas,
         monto: req.body.monto,
         fechaContable: req.body.fechaContable,
+        fechaContableEnCaja: req.body.fechaContableEnCaja === true,
         rol: req.body.rol,
         esAdministrador: req.body.esAdministrador,
         esUsuario: req.body.esUsuario,

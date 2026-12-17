@@ -287,6 +287,8 @@ export class NominasService {
       monto?: number;
       /** Fecha contable elegida al pagar (yyyy-mm-dd). */
       fechaContable?: string;
+      /** true si se cambió la fecha contable propuesta: las transacciones van a la caja de esa fecha. */
+      fechaContableEnCaja?: boolean;
       rol?: string;
       esAdministrador?: boolean;
       esUsuario?: boolean;
