@@ -31,6 +31,7 @@ const {
   subCuentaDescuentoNomina,
 } = require("../utils/cuentasContablesNomina");
 const tipoBNominaService = require("./tipoBNominaService");
+const { diaContable } = require("../utils/fechaContableNomina");
 
 function redondear2(n) {
   return Math.round((Number(n) || 0) * 100) / 100;
@@ -582,6 +583,13 @@ async function registrarDescuentoValorUnicoEnCaja(regla, opciones = {}) {
   const reglaA = await cargarReglaAsociada(regla);
   if (!reglaA || reglaA.tipoRegla !== "A") return null;
   const clave = `C:${regla._id}`;
+  // Fecha contable puesta a mano en la regla: el ingreso va a esa fecha y a la caja
+  // menor de ese día (no a la del día en que se autoriza).
+  const fechaRegla =
+    regla.fechaContableManual && regla.fechaContable ? diaContable(regla.fechaContable) : null;
+  const opcionesRegistro = fechaRegla
+    ? { ...opciones, fechaContable: fechaRegla, fechaCaja: fechaRegla }
+    : opciones;
   const eventos = await EventoPagoProgramado.find({
     reglaPagoId: reglaA._id,
     estado: { $in: ["Pendiente", "Parcial"] },
@@ -593,7 +601,7 @@ async function registrarDescuentoValorUnicoEnCaja(regla, opciones = {}) {
     const info = await tipoBNominaService.lineasDescuentoConEstado(ev._id);
     const linea = (info.lineas || []).find((l) => l.clave === clave);
     if (linea && linea.puedeAplicar) {
-      return tipoBNominaService.aplicarDescuentoEvento(ev._id, clave, opciones);
+      return tipoBNominaService.aplicarDescuentoEvento(ev._id, clave, opcionesRegistro);
     }
   }
   return null;

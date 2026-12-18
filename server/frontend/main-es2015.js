@@ -58440,7 +58440,7 @@ class HomeComponent {
         this.tipoDetalleOrdenCompraActivo = null;
         this.detalleOrdenCompraFiltrado = [];
         this.versionSistema = "1.1.3";
-        this.ultimaFechaActualizacion = "15/12/2026 16:00";
+        this.ultimaFechaActualizacion = "18/12/2026 16:00";
         this.esAsesorComercial = false;
         this.popupIndicadoresVisible = false;
         this.tituloPopupIndicadores = "";
@@ -71650,8 +71650,8 @@ class NominasPagosProgramadosComponent {
               </table>`
                 : `<p class="text-muted">Este pago no tiene descuentos.</p>`}
         <small class="text-muted d-block text-left">
-          Cada registro crea un Ingreso y un Egreso espejo en ANTICIPOS_NOMINAS_BALANCE (efecto neto $0 en caja).
-          Al pagar la nómina solo sale el neto; lo no registrado aquí se registra automáticamente al pagar.
+          Aquí se registra solo el Ingreso del descuento o la cuota. Al pagar la nómina se crea su Egreso espejo en
+          ANTICIPOS_NOMINAS_BALANCE con la fecha contable del pago, y sale solo el neto; lo no registrado aquí se registra al pagar.
         </small>`,
             showConfirmButton: false,
             showCloseButton: true,
@@ -71678,7 +71678,7 @@ class NominasPagosProgramadosComponent {
         sweetalert2__WEBPACK_IMPORTED_MODULE_2___default.a.fire({
             title: esCuota ? "Cobrar cuota de préstamo" : "Aplicar descuento",
             html: `${this.escaparHtml(linea.etiqueta)} · <strong>$${(Number(linea.pendiente) || 0).toFixed(2)}</strong><br/>
-        <small class="text-muted">Se registrará un Ingreso y su Egreso espejo (ANT-XXXX) en ANTICIPOS_NOMINAS_BALANCE${esCuota ? " y se abonará al préstamo" : ""}.</small>
+        <small class="text-muted">Se registrará el Ingreso (ANT-XXXX) con esta fecha${esCuota ? " y se abonará al préstamo" : ""}. Su Egreso espejo en ANTICIPOS_NOMINAS_BALANCE se crea al pagar la nómina, con la fecha contable del pago.</small>
         ${this.htmlCampoFechaContable(ev)}`,
             icon: "question",
             showCancelButton: true,
@@ -71690,7 +71690,7 @@ class NominasPagosProgramadosComponent {
                 this.gestionarDescuentosEvento(ev);
                 return;
             }
-            this.mostrarCargando(esCuota ? "Cobrando cuota..." : "Aplicando descuento...", "Registrando el Ingreso y su Egreso espejo en caja. Por favor espere.");
+            this.mostrarCargando(esCuota ? "Cobrando cuota..." : "Aplicando descuento...", "Registrando el Ingreso en caja. Por favor espere.");
             this._nominasService
                 .aplicarDescuentoEvento(ev._id, {
                 clave: linea.clave,
@@ -71725,7 +71725,7 @@ class NominasPagosProgramadosComponent {
         sweetalert2__WEBPACK_IMPORTED_MODULE_2___default.a.fire({
             title: "Revertir registro",
             html: `¿Revertir <strong>${this.escaparHtml(documento)}</strong>?<br/>
-        <small class="text-muted">Se eliminan su Ingreso y Egreso espejo; si es una cuota, el saldo vuelve al préstamo.</small>`,
+        <small class="text-muted">Se elimina su Ingreso; si es una cuota, el saldo vuelve al préstamo.</small>`,
             icon: "warning",
             showCancelButton: true,
             confirmButtonText: "Revertir",
@@ -71736,7 +71736,7 @@ class NominasPagosProgramadosComponent {
                 this.gestionarDescuentosEvento(ev);
                 return;
             }
-            this.mostrarCargando("Revirtiendo...", "Eliminando el Ingreso y su Egreso espejo. Por favor espere.");
+            this.mostrarCargando("Revirtiendo...", "Eliminando el registro. Por favor espere.");
             this._nominasService
                 .revertirDescuentoEvento(ev._id, aplicadoId, { usuario: this.usuarioNombre })
                 .subscribe(() => {

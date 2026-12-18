@@ -98840,7 +98840,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         this.tipoDetalleOrdenCompraActivo = null;
         this.detalleOrdenCompraFiltrado = [];
         this.versionSistema = "1.1.3";
-        this.ultimaFechaActualizacion = "15/12/2026 16:00";
+        this.ultimaFechaActualizacion = "18/12/2026 16:00";
         this.esAsesorComercial = false;
         this.popupIndicadoresVisible = false;
         this.tituloPopupIndicadores = "";
@@ -121753,7 +121753,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           sweetalert2__WEBPACK_IMPORTED_MODULE_2___default.a.fire({
             title: "Descuentos del pago",
             width: 760,
-            html: "<div class=\"text-left mb-2\">\n          <strong>".concat(this.escaparHtml(ev.nombreBeneficiario), "</strong> \xB7\n          Cuota ").concat(ev.numeroCuota, "/").concat(ev.totalCuotas, "<br/>\n          Bruto: ").concat(m(info.montoBruto), " \xB7 Neto a pagar: <strong>").concat(m(info.netoAPagar), "</strong>\n        </div>\n        ").concat(lineas.length ? "<table class=\"table table-sm table-bordered mb-2\">\n                <thead><tr><th>Concepto</th><th>Monto</th><th>Registro en caja</th><th></th></tr></thead>\n                <tbody>".concat(filas, "</tbody>\n              </table>") : "<p class=\"text-muted\">Este pago no tiene descuentos.</p>", "\n        <small class=\"text-muted d-block text-left\">\n          Cada registro crea un Ingreso y un Egreso espejo en ANTICIPOS_NOMINAS_BALANCE (efecto neto $0 en caja).\n          Al pagar la n\xF3mina solo sale el neto; lo no registrado aqu\xED se registra autom\xE1ticamente al pagar.\n        </small>"),
+            html: "<div class=\"text-left mb-2\">\n          <strong>".concat(this.escaparHtml(ev.nombreBeneficiario), "</strong> \xB7\n          Cuota ").concat(ev.numeroCuota, "/").concat(ev.totalCuotas, "<br/>\n          Bruto: ").concat(m(info.montoBruto), " \xB7 Neto a pagar: <strong>").concat(m(info.netoAPagar), "</strong>\n        </div>\n        ").concat(lineas.length ? "<table class=\"table table-sm table-bordered mb-2\">\n                <thead><tr><th>Concepto</th><th>Monto</th><th>Registro en caja</th><th></th></tr></thead>\n                <tbody>".concat(filas, "</tbody>\n              </table>") : "<p class=\"text-muted\">Este pago no tiene descuentos.</p>", "\n        <small class=\"text-muted d-block text-left\">\n          Aqu\xED se registra solo el Ingreso del descuento o la cuota. Al pagar la n\xF3mina se crea su Egreso espejo en\n          ANTICIPOS_NOMINAS_BALANCE con la fecha contable del pago, y sale solo el neto; lo no registrado aqu\xED se registra al pagar.\n        </small>"),
             showConfirmButton: false,
             showCloseButton: true,
             onOpen: function onOpen(popup) {
@@ -121781,7 +121781,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           var esCuota = linea.tipo === "Prestamo";
           sweetalert2__WEBPACK_IMPORTED_MODULE_2___default.a.fire({
             title: esCuota ? "Cobrar cuota de préstamo" : "Aplicar descuento",
-            html: "".concat(this.escaparHtml(linea.etiqueta), " \xB7 <strong>$").concat((Number(linea.pendiente) || 0).toFixed(2), "</strong><br/>\n        <small class=\"text-muted\">Se registrar\xE1 un Ingreso y su Egreso espejo (ANT-XXXX) en ANTICIPOS_NOMINAS_BALANCE").concat(esCuota ? " y se abonará al préstamo" : "", ".</small>\n        ").concat(this.htmlCampoFechaContable(ev)),
+            html: "".concat(this.escaparHtml(linea.etiqueta), " \xB7 <strong>$").concat((Number(linea.pendiente) || 0).toFixed(2), "</strong><br/>\n        <small class=\"text-muted\">Se registrar\xE1 el Ingreso (ANT-XXXX) con esta fecha").concat(esCuota ? " y se abonará al préstamo" : "", ". Su Egreso espejo en ANTICIPOS_NOMINAS_BALANCE se crea al pagar la n\xF3mina, con la fecha contable del pago.</small>\n        ").concat(this.htmlCampoFechaContable(ev)),
             icon: "question",
             showCancelButton: true,
             confirmButtonText: esCuota ? "Cobrar" : "Aplicar",
@@ -121796,7 +121796,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               return;
             }
 
-            _this865.mostrarCargando(esCuota ? "Cobrando cuota..." : "Aplicando descuento...", "Registrando el Ingreso y su Egreso espejo en caja. Por favor espere.");
+            _this865.mostrarCargando(esCuota ? "Cobrando cuota..." : "Aplicando descuento...", "Registrando el Ingreso en caja. Por favor espere.");
 
             _this865._nominasService.aplicarDescuentoEvento(ev._id, {
               clave: linea.clave,
@@ -121841,7 +121841,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           if (!aplicadoId || !ev._id) return;
           sweetalert2__WEBPACK_IMPORTED_MODULE_2___default.a.fire({
             title: "Revertir registro",
-            html: "\xBFRevertir <strong>".concat(this.escaparHtml(documento), "</strong>?<br/>\n        <small class=\"text-muted\">Se eliminan su Ingreso y Egreso espejo; si es una cuota, el saldo vuelve al pr\xE9stamo.</small>"),
+            html: "\xBFRevertir <strong>".concat(this.escaparHtml(documento), "</strong>?<br/>\n        <small class=\"text-muted\">Se elimina su Ingreso; si es una cuota, el saldo vuelve al pr\xE9stamo.</small>"),
             icon: "warning",
             showCancelButton: true,
             confirmButtonText: "Revertir",
@@ -121854,7 +121854,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               return;
             }
 
-            _this866.mostrarCargando("Revirtiendo...", "Eliminando el Ingreso y su Egreso espejo. Por favor espere.");
+            _this866.mostrarCargando("Revirtiendo...", "Eliminando el registro. Por favor espere.");
 
             _this866._nominasService.revertirDescuentoEvento(ev._id, aplicadoId, {
               usuario: _this866.usuarioNombre

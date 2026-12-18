@@ -1019,8 +1019,8 @@ export class NominasPagosProgramadosComponent implements OnInit {
             : `<p class="text-muted">Este pago no tiene descuentos.</p>`
         }
         <small class="text-muted d-block text-left">
-          Cada registro crea un Ingreso y un Egreso espejo en ANTICIPOS_NOMINAS_BALANCE (efecto neto $0 en caja).
-          Al pagar la nómina solo sale el neto; lo no registrado aquí se registra automáticamente al pagar.
+          Aquí se registra solo el Ingreso del descuento o la cuota. Al pagar la nómina se crea su Egreso espejo en
+          ANTICIPOS_NOMINAS_BALANCE con la fecha contable del pago, y sale solo el neto; lo no registrado aquí se registra al pagar.
         </small>`,
       showConfirmButton: false,
       showCloseButton: true,
@@ -1046,9 +1046,9 @@ export class NominasPagosProgramadosComponent implements OnInit {
     Swal.fire({
       title: esCuota ? "Cobrar cuota de préstamo" : "Aplicar descuento",
       html: `${this.escaparHtml(linea.etiqueta)} · <strong>$${(Number(linea.pendiente) || 0).toFixed(2)}</strong><br/>
-        <small class="text-muted">Se registrará un Ingreso y su Egreso espejo (ANT-XXXX) en ANTICIPOS_NOMINAS_BALANCE${
+        <small class="text-muted">Se registrará el Ingreso (ANT-XXXX) con esta fecha${
           esCuota ? " y se abonará al préstamo" : ""
-        }.</small>
+        }. Su Egreso espejo en ANTICIPOS_NOMINAS_BALANCE se crea al pagar la nómina, con la fecha contable del pago.</small>
         ${this.htmlCampoFechaContable(ev)}`,
       icon: "question",
       showCancelButton: true,
@@ -1062,7 +1062,7 @@ export class NominasPagosProgramadosComponent implements OnInit {
       }
       this.mostrarCargando(
         esCuota ? "Cobrando cuota..." : "Aplicando descuento...",
-        "Registrando el Ingreso y su Egreso espejo en caja. Por favor espere."
+        "Registrando el Ingreso en caja. Por favor espere."
       );
       this._nominasService
         .aplicarDescuentoEvento(ev._id as string, {
@@ -1105,7 +1105,7 @@ export class NominasPagosProgramadosComponent implements OnInit {
     Swal.fire({
       title: "Revertir registro",
       html: `¿Revertir <strong>${this.escaparHtml(documento)}</strong>?<br/>
-        <small class="text-muted">Se eliminan su Ingreso y Egreso espejo; si es una cuota, el saldo vuelve al préstamo.</small>`,
+        <small class="text-muted">Se elimina su Ingreso; si es una cuota, el saldo vuelve al préstamo.</small>`,
       icon: "warning",
       showCancelButton: true,
       confirmButtonText: "Revertir",
@@ -1116,7 +1116,7 @@ export class NominasPagosProgramadosComponent implements OnInit {
         this.gestionarDescuentosEvento(ev);
         return;
       }
-      this.mostrarCargando("Revirtiendo...", "Eliminando el Ingreso y su Egreso espejo. Por favor espere.");
+      this.mostrarCargando("Revirtiendo...", "Eliminando el registro. Por favor espere.");
       this._nominasService
         .revertirDescuentoEvento(ev._id as string, aplicadoId, { usuario: this.usuarioNombre })
         .subscribe(

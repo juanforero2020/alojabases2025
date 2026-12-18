@@ -1290,6 +1290,8 @@ async function registrarParLinea(evento, linea, monto, opciones = {}) {
     },
     tipoDocumento: tipo === "Prestamo" ? "Cuota préstamo" : "Descuento nómina",
     notas: notasDescuentoBalance(evento, linea, tipo),
+    // Registrado antes del pago: solo el ingreso; el espejo se crea al pagar la nómina.
+    sinEspejo: !opciones.alPagar,
   });
   const aplicado = {
     clave: claveLineaDescuento(linea),
@@ -1299,7 +1301,7 @@ async function registrarParLinea(evento, linea, monto, opciones = {}) {
     documento: par.codigo,
     reglaDescuentoId: linea.reglaDescuentoId || linea.reglaCId || undefined,
     transaccionIngresoId: par.ingreso._id,
-    transaccionEspejoId: par.espejo._id,
+    transaccionEspejoId: par.espejo ? par.espejo._id : undefined,
     fecha: new Date(),
     fechaContable,
     aplicadoPor: opciones.usuario || "",
@@ -1418,6 +1420,21 @@ async function aplicarDescuentoEvento(eventoId, clave, opciones = {}) {
   if (esEventoMontoVariable(evento, regla)) {
     throw new Error("En pagos dominicales los descuentos se registran al liquidar el domingo");
   }
+  if (opciones.fechaCaja) {
+    // Va a la caja menor de otra fecha: no se puede si esa caja ya está cerrada.
+    const sucursalCaja = opciones.sucursal || "matriz";
+    const { inicio, fin } = rangoDiaEcuador(opciones.fechaCaja);
+    const cajaCerrada = await CajaMenor.findOne({
+      fecha: { $gte: inicio.toISOString(), $lt: fin.toISOString() },
+      sucursal: sucursalCaja,
+      estado: "Cerrada",
+    }).lean();
+    if (cajaCerrada) {
+      throw new Error(
+        `La caja menor del ${formatoFechaCalendario(inicio)} (${sucursalCaja}) está cerrada: el descuento se registrará al pagar la nómina`
+      );
+    }
+  }
   const lineas = await obtenerLineasDescuentoEvento(evento, regla);
   const linea = lineas.find((l) => claveLineaDescuento(l) === clave);
   if (!linea) throw new Error("El descuento ya no existe en este pago");
@@ -1516,7 +1533,39 @@ async function registrarDescuentosAlPagar(evento, lineas, opciones = {}) {
   const detalle = [];
   const abonos = []; // { linea, monto, transaccionId }
   const creados = [];
+  const espejosCreados = []; // espejos de descuentos registrados antes del pago
   try {
+    // Descuentos registrados antes del pago (solo ingreso): su espejo se crea
+    // ahora, con la fecha contable y la caja de este pago de nómina.
+    const fechaContableEspejo = resolverFechaContable({
+      fechaElegida: opciones.fechaContable,
+      regla: null,
+      porDefecto: new Date(),
+    });
+    for (const a of evento.descuentosAplicados || []) {
+      if (a.transaccionEspejoId || !(Number(a.monto) > 0.009)) continue;
+      // eslint-disable-next-line no-await-in-loop
+      const espejo = await balanceNomina.registrarEspejoBalance({
+        base: {
+          fecha: opciones.fechaCaja || new Date(),
+          fechaContable: fechaContableEspejo,
+          sucursal: opciones.sucursal || "matriz",
+          nombre: evento.nombreBeneficiario,
+          cedula: evento.cedulaBeneficiario,
+          centroCosto: evento.centroCosto,
+          usuario: opciones.usuario || "",
+        },
+        codigo: a.documento,
+        valor: a.monto,
+        tipoDocumento: a.tipo === "Prestamo" ? "Cuota préstamo" : "Descuento nómina",
+        referenciaPrestamo: a.tipo === "Prestamo" && a.reglaDescuentoId ? String(a.reglaDescuentoId) : undefined,
+      });
+      if (espejo) {
+        a.transaccionEspejoId = espejo._id;
+        espejosCreados.push({ aplicado: a, id: espejo._id });
+      }
+    }
+
     for (const linea of lineas || []) {
       const monto = redondear2(linea.monto);
       if (!(monto > 0.009)) continue;
@@ -1543,6 +1592,11 @@ async function registrarDescuentosAlPagar(evento, lineas, opciones = {}) {
       }
     }
   } catch (e) {
+    for (const { aplicado, id } of espejosCreados) {
+      // eslint-disable-next-line no-await-in-loop
+      await TransaccionFinanciera.deleteOne({ _id: id }).catch(() => null);
+      aplicado.transaccionEspejoId = undefined;
+    }
     for (const a of creados) {
       // eslint-disable-next-line no-await-in-loop
       await balanceNomina.eliminarParBalance(a).catch(() => null);
@@ -1552,7 +1606,7 @@ async function registrarDescuentosAlPagar(evento, lineas, opciones = {}) {
     );
     throw e;
   }
-  return { detalle, abonos, creados };
+  return { detalle, abonos, creados, espejosCreados };
 }
 
 async function obtenerLineasDescuentoEvento(evento, reglaA) {
@@ -2059,6 +2113,7 @@ async function cerrarPagosCubiertosPorDescuentos(cedula, opciones = {}) {
 
 module.exports = {
   lineasDescuentoConEstado,
+  registrarDescuentosAlPagar,
   aplicarDescuentoEvento,
   revertirDescuentoEvento,
   cerrarPagosCubiertosPorDescuentos,

@@ -8,6 +8,10 @@
  *   - Egreso espejo en ANTICIPOS_NOMINAS_BALANCE (anticipo virtual del mismo valor)
  * Efecto en la caja menor: $0.00. El espejo NO es una deducción del sueldo: la
  * deducción es solo el ingreso. Al pagar la nómina sale únicamente el neto.
+ *
+ * Si el descuento se registra ANTES del pago (Aplicar/Cobrar), solo se crea el
+ * ingreso con su fecha; el espejo se crea al pagar la nómina, con la fecha
+ * contable y la caja de ese pago (registrarEspejoBalance), con el mismo ANT.
  */
 const TransaccionFinanciera = require("../models/transaccionFinanciera");
 const Cuenta = require("../models/cuentas");
@@ -78,7 +82,8 @@ async function cuentaBalance() {
  * @param {object} p.ingreso  { valor, cuenta, tipoCuenta, subCuenta, tipoTransaccion, referenciaPrestamo }
  * @param {string} p.tipoDocumento  "Descuento nómina" | "Cuota préstamo"
  * @param {string} p.notas    detalle del movimiento
- * @returns {Promise<{codigo, ingreso, espejo}>}
+ * @param {boolean} p.sinEspejo  true: solo el ingreso (el espejo se crea al pagar)
+ * @returns {Promise<{codigo, ingreso, espejo}>}  espejo = null si sinEspejo
  */
 async function registrarParBalance(p) {
   const { base, ingreso } = p;
@@ -115,7 +120,19 @@ async function registrarParBalance(p) {
     notas: [codigo, p.notas].filter(Boolean).join(". "),
   });
   await txIngreso.save();
+  if (p.sinEspejo) return { codigo, ingreso: txIngreso, espejo: null };
 
+  let txEspejo;
+  try {
+    txEspejo = await guardarEspejo({ comunes, valor, codigo, nombre, tipoDocumento: p.tipoDocumento, espejoCuenta });
+  } catch (e) {
+    await TransaccionFinanciera.deleteOne({ _id: txIngreso._id }).catch(() => {});
+    throw e;
+  }
+  return { codigo, ingreso: txIngreso, espejo: txEspejo };
+}
+
+async function guardarEspejo({ comunes, valor, codigo, nombre, tipoDocumento, espejoCuenta }) {
   const txEspejo = new TransaccionFinanciera({
     ...comunes,
     valor,
@@ -125,15 +142,40 @@ async function registrarParBalance(p) {
     subCuenta: espejoCuenta.subCuenta,
     tipoTransaccion: TIPO_TRANSACCION_BALANCE,
     documentoVenta: "Anticipo espejo",
-    notas: `${codigo}. Contrapartida (anticipo virtual) de: ${p.tipoDocumento || "descuento"} — ${nombre}. Efecto en caja $0.00`,
+    notas: `${codigo}. Contrapartida (anticipo virtual) de: ${tipoDocumento || "descuento"} — ${nombre}`,
   });
-  try {
-    await txEspejo.save();
-  } catch (e) {
-    await TransaccionFinanciera.deleteOne({ _id: txIngreso._id }).catch(() => {});
-    throw e;
-  }
-  return { codigo, ingreso: txIngreso, espejo: txEspejo };
+  await txEspejo.save();
+  return txEspejo;
+}
+
+/**
+ * Crea el espejo (Egreso en ANTICIPOS_NOMINAS_BALANCE) de un descuento que se
+ * registró antes del pago, con la fecha/caja del pago de la nómina y el mismo ANT.
+ *
+ * @param {object} p.base   { fecha, fechaContable, sucursal, nombre, cedula, centroCosto, usuario }
+ * @param {string} p.codigo  ANT del ingreso ("ANT-0087")
+ * @param {number} p.valor
+ */
+async function registrarEspejoBalance(p) {
+  const { base } = p;
+  const valor = redondear2(p.valor);
+  if (!(valor > 0.009)) return null;
+  const espejoCuenta = await cuentaBalance();
+  const nombre = (base.nombre || "").toString().trim();
+  const comunes = {
+    fecha: base.fecha || new Date(),
+    fechaContable: base.fechaContable || base.fecha || new Date(),
+    sucursal: base.sucursal || "matriz",
+    cliente: nombre,
+    beneficiario: nombre,
+    cedula: base.cedula,
+    centroCosto: base.centroCosto || "",
+    usuario: base.usuario || "",
+    isContabilizada: true,
+    numDocumento: [p.codigo, nombre.toUpperCase()].filter(Boolean).join(" "),
+    referenciaPrestamo: p.referenciaPrestamo || undefined,
+  };
+  return guardarEspejo({ comunes, valor, codigo: p.codigo, nombre, tipoDocumento: p.tipoDocumento, espejoCuenta });
 }
 
 /** Borra las dos transacciones de un par ya registrado. */
@@ -148,5 +190,6 @@ module.exports = {
   TIPO_TRANSACCION_BALANCE,
   cuentaBalance,
   registrarParBalance,
+  registrarEspejoBalance,
   eliminarParBalance,
 };
