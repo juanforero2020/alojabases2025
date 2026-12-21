@@ -577,6 +577,10 @@ async function generarEventosProgramados(regla, opciones = {}) {
  * Llamar DESPUÉS de guardar la regla como Autorizada.
  */
 async function registrarDescuentoValorUnicoEnCaja(regla, opciones = {}) {
+  // Desactivado: el descuento ya no se registra al autorizar la regla; su Ingreso y
+  // su espejo se crean al pagar la nómina, con la fecha contable de ese pago.
+  const REGISTRO_AL_AUTORIZAR = false;
+  if (!REGISTRO_AL_AUTORIZAR) return null;
   if (!regla || regla.tipoRegla !== "C") return null;
   if ((regla.modalidadDescuento || "Valor unico") !== "Valor unico") return null;
   if (esDescuentoExternoTipoC(regla)) return null;

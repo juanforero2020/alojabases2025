@@ -1345,6 +1345,12 @@ async function revertirAbonoPorTransaccion(reglaDId, transaccionId, evento, opci
   return { codigo: reglaD.codigoPrestamo || String(reglaD._id), monto, saldo: reglaD.saldoPendientePrestamo };
 }
 
+/**
+ * Registro anticipado (botón Aplicar/Cobrar y descuento C de valor único al
+ * autorizar) desactivado: el Ingreso y su espejo se crean al pagar la nómina.
+ */
+const REGISTRO_ANTICIPADO_DESCUENTOS = false;
+
 /** Líneas de descuento de un pago con su estado (registrada en caja o pendiente). */
 async function lineasDescuentoConEstado(eventoId) {
   const evento = await EventoPagoProgramado.findById(eventoId);
@@ -1373,7 +1379,9 @@ async function lineasDescuentoConEstado(eventoId) {
       aplicados,
       soloAlPagar,
       // Anticipos y seguridad social: solo se registran al pagar.
-      puedeAplicar: abierto && !soloAlPagar && pendiente > 0.009,
+      // Todos los descuentos y cuotas se registran en caja solo al pagar la nómina
+      // (Ingreso + espejo con la fecha contable del pago): no hay registro anticipado.
+      puedeAplicar: false,
     };
   });
   // Registrados que ya no figuran como línea (p. ej. la regla cambió): se muestran igual.
@@ -1408,6 +1416,11 @@ async function lineasDescuentoConEstado(eventoId) {
  * pendiente: Ingreso + Egreso espejo (ANT-XXXX). La cuota además abona el préstamo.
  */
 async function aplicarDescuentoEvento(eventoId, clave, opciones = {}) {
+  if (!REGISTRO_ANTICIPADO_DESCUENTOS) {
+    throw new Error(
+      "Los descuentos y cuotas se registran en caja al pagar la nómina, con la fecha contable de ese pago"
+    );
+  }
   const evento = await EventoPagoProgramado.findById(eventoId);
   if (!evento) throw new Error("Evento programado no encontrado");
   if (!["Pendiente", "Parcial"].includes(evento.estado)) {

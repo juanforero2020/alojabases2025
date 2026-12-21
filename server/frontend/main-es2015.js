@@ -58440,7 +58440,7 @@ class HomeComponent {
         this.tipoDetalleOrdenCompraActivo = null;
         this.detalleOrdenCompraFiltrado = [];
         this.versionSistema = "1.1.3";
-        this.ultimaFechaActualizacion = "18/12/2026 16:00";
+        this.ultimaFechaActualizacion = "21/12/2026 16:00";
         this.esAsesorComercial = false;
         this.popupIndicadoresVisible = false;
         this.tituloPopupIndicadores = "";
@@ -71615,11 +71615,8 @@ class NominasPagosProgramadosComponent {
             if (l.tipo === "Anticipo") {
                 estado = `<span class="small text-muted">Anticipo: ya salió de caja al entregarse; se descuenta al pagar.</span>`;
             }
-            else if (l.soloAlPagar && l.pendiente > 0.009) {
-                estado = `<span class="small text-muted">Se registra en caja al pagar la nómina.</span>`;
-            }
             else if (l.pendiente > 0.009) {
-                estado = `<span class="small text-warning">Pendiente de registrar: ${m(l.pendiente)}</span>`;
+                estado = `<span class="small text-muted">Se registra en caja al pagar la nómina.</span>`;
             }
             const boton = l.puedeAplicar
                 ? `<button type="button" class="btn btn-sm btn-primary" data-accion="aplicar" data-indice="${i}">
@@ -71650,8 +71647,8 @@ class NominasPagosProgramadosComponent {
               </table>`
                 : `<p class="text-muted">Este pago no tiene descuentos.</p>`}
         <small class="text-muted d-block text-left">
-          Aquí se registra solo el Ingreso del descuento o la cuota. Al pagar la nómina se crea su Egreso espejo en
-          ANTICIPOS_NOMINAS_BALANCE con la fecha contable del pago, y sale solo el neto; lo no registrado aquí se registra al pagar.
+          Los descuentos y cuotas se registran en caja al pagar la nómina: se crean su Ingreso y su Egreso espejo en
+          ANTICIPOS_NOMINAS_BALANCE con la fecha contable de ese pago, y sale solo el neto.
         </small>`,
             showConfirmButton: false,
             showCloseButton: true,
