@@ -98840,7 +98840,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         this.tipoDetalleOrdenCompraActivo = null;
         this.detalleOrdenCompraFiltrado = [];
         this.versionSistema = "1.1.3";
-        this.ultimaFechaActualizacion = "21/12/2026 16:00";
+        this.ultimaFechaActualizacion = "22/12/2026 19:00";
         this.esAsesorComercial = false;
         this.popupIndicadoresVisible = false;
         this.tituloPopupIndicadores = "";
@@ -203441,7 +203441,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
       services: {
         urlServices: "http://143.198.60.33:3000" //NUEVO SERVIDOR PRUEBAS
         //urlServices : "http://104.131.82.174:3000"   //SERVIDOR PRODUCCIÓN
-        //urlServices : "http://localhost:3000"   //LOCAL
+        //urlServices : "http://localhost:3000"    //LOCAL
 
       }
     };

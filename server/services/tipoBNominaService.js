@@ -43,7 +43,7 @@ const {
 
 const { crearComprobantePagoNomina } = require("../utils/comprobantePagoNomina");
 const ComprobantePago = require("../models/comprobantePago");
-const { resolverFechaContable } = require("../utils/fechaContableNomina");
+const { resolverFechaContable, diaContable } = require("../utils/fechaContableNomina");
 const CajaMenor = require("../models/cajaMenor");
 const balanceNomina = require("./balanceNominaService");
 
@@ -2076,10 +2076,38 @@ async function cerrarPagosCubiertosPorDescuentos(cedula, opciones = {}) {
         );
       });
       const usuario = opciones.usuario || "Sistema";
+      const conBalance = usaBalanceoTiempoReal(evento, regla);
+      // Las transacciones van a la fecha del pago de esa nómina (la que se ve en
+      // Pagos programados) y a la caja menor de ese día; no al día en que se cierra.
+      const fechaPagoNomina =
+        diaContable(evento.fechaMin || evento.fechaProgramada) || new Date();
+      if (conBalance && lineas.some((l) => tipoLineaDescuento(l) !== "Anticipo")) {
+        const sucursalCaja = opciones.sucursal || "matriz";
+        const { inicio, fin } = rangoDiaEcuador(fechaPagoNomina);
+        // eslint-disable-next-line no-await-in-loop
+        const cajaCerrada = await CajaMenor.findOne({
+          fecha: { $gte: inicio.toISOString(), $lt: fin.toISOString() },
+          sucursal: sucursalCaja,
+          estado: "Cerrada",
+        }).lean();
+        if (cajaCerrada) {
+          // No se cierra solo: queda pendiente para pagarlo (neto $0) con el botón Pagar.
+          console.warn(
+            `Pago neto $0 ${evento._id} no se cerró automáticamente: la caja menor del ${formatoFechaCalendario(inicio)} está cerrada`
+          );
+          continue;
+        }
+      }
       // Nómina (tipo A): descuentos y cuotas se registran en caja con su espejo
       // (efecto $0); los anticipos solo se descuentan.
-      const balance = usaBalanceoTiempoReal(evento, regla)
-        ? await registrarDescuentosAlPagar(evento, lineas, { usuario, alPagar: true })
+      const balance = conBalance
+        ? await registrarDescuentosAlPagar(evento, lineas, {
+            usuario,
+            alPagar: true,
+            sucursal: opciones.sucursal,
+            fechaContable: fechaPagoNomina,
+            fechaCaja: fechaPagoNomina,
+          })
         : null;
       const nota = balance
         ? "Cerrado automáticamente: los descuentos cubren el total del pago (neto $0). Descuentos registrados en caja con su contrapartida en ANTICIPOS_NOMINAS_BALANCE."
