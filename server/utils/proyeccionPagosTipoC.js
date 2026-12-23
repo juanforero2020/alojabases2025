@@ -320,6 +320,13 @@ async function recalcularDescuentosEnEventos(reglaA, opciones = {}) {
     reglaPagoId: reglaA._id,
     estado: { $in: ["Pendiente", "Parcial"] },
   }).sort({ fechaProgramada: 1 });
+  // Para repartir los descuentos ya autorizados se usan TODOS los pagos de la
+  // nómina (como al calcular el pago): un descuento cuyo pago ya se ejecutó se
+  // cobró ahí y no debe pasar al siguiente pago pendiente.
+  const todosEventos = await EventoPagoProgramado.find({
+    reglaPagoId: reglaA._id,
+    estado: { $ne: "Anulado" },
+  }).sort({ fechaProgramada: 1 });
 
   const montoBrutoNomina = redondear2(reglaA.monto || 0);
   let actualizados = 0;
@@ -342,7 +349,11 @@ async function recalcularDescuentosEnEventos(reglaA, opciones = {}) {
     const notasAplicadas = [];
 
     for (const reglaC of reglasC) {
-      const desc = montoDescuentoReglaCEnEvento(reglaC, evento, eventos);
+      const desc = montoDescuentoReglaCEnEvento(
+        reglaC,
+        evento,
+        reglaCAdicional && idStr(reglaC._id) === idStr(reglaCAdicional._id) ? eventos : todosEventos
+      );
       if (desc > 0) {
         descTotal = redondear2(descTotal + desc);
         reglasQueAplican.push(reglaC._id);
@@ -600,6 +611,12 @@ async function evaluarDescuentoTipoCVsEventos(reglaC, opciones = {}) {
     reglaPagoId: reglaA._id,
     estado: { $in: ["Pendiente", "Parcial"] },
   }).sort({ fechaProgramada: 1 });
+  // Descuentos ya autorizados: se reparten sobre TODOS los pagos (como al calcular
+  // el pago), para no volver a contar los que ya se cobraron en pagos ejecutados.
+  const todosEventos = await EventoPagoProgramado.find({
+    reglaPagoId: reglaA._id,
+    estado: { $ne: "Anulado" },
+  }).sort({ fechaProgramada: 1 });
 
   const filtroReglas = {
     reglaPagoAsociadaId: reglaA._id,
@@ -635,9 +652,11 @@ async function evaluarDescuentoTipoCVsEventos(reglaC, opciones = {}) {
       for (const reglaEx of reglasCExistentes) {
         descExistente = redondear2(
           descExistente +
-            montoDescuentoReglaCEnEvento(reglaEx, evento, eventos)
+            montoDescuentoReglaCEnEvento(reglaEx, evento, todosEventos)
         );
       }
+      // Anticipos y cuotas de préstamo ya asignados a este pago.
+      descExistente = redondear2(descExistente + (Number(evento.montoDescuentoPrestamo) || 0));
     }
 
     const totalDesc = redondear2(descExistente + descNuevoR);
